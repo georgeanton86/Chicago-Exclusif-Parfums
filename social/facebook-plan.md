@@ -1,4 +1,4 @@
-# Chicago Exclusif Parfums — Facebook plan, Nov 25 → Jan 1
+# G. Anton Parfums Chicago — Facebook plan, Dec 19 → Jan 1
 
 **Voice:** exclusive. Short lines. Confident. No exclamation marks, no begging. We are an art house, not a shop.
 **Link in every post:** rvltn216.com  (swap in smellofchicago.com if you move the site to it)
@@ -7,11 +7,11 @@
 
 ---
 
-## One-time setup (do this first, 15 minutes)
+## Page setup (do this once)
 
-1. **Page name:** Chicago Exclusif Parfums
+1. **Page name:** G. Anton Parfums Chicago
 2. **About line:** `Fragrance as art. When it's done, it's done.`
-3. **Pin this post** (post #1 below) until Dec 1, then pin the Constellation reveal.
+3. **Pin** the countdown post (below) until the drop.
 4. **Link button:** set it to rvltn216.com ("Shop now" or "Learn more").
 5. **Messenger auto-reply:** `Thank you for reaching out. Our series sell out fast. The next one, The Constellation Series, drops January 1, 2027. Use code 25ORION for 25% off. rvltn216.com`
 6. **Schedule everything** in Meta Business Suite (free): business.facebook.com → Planner → Create post → Schedule.
@@ -20,77 +20,39 @@
 
 ## The posts
 
-### 1 · Thu Nov 26 (Thanksgiving) — Thank you
-**Picture:** the bottle lineup (Quantum Series)
-> The Quantum Series sold out in 72 hours.
-> Over 2,000 mL, gone.
+### 1 · Sat Dec 19 — Scorpio
+**Picture:** Scorpio label artwork
+> SCORPIO
 >
-> To everyone who wore it, shared it, or messaged us: thank you.
->
-> When it's done, it's done.
-> The next series drops January 1.
-> Use code 25ORION for 25% off.
->
-> rvltn216.com
-
-### 2 · Fri Nov 27 — Black Friday (we don't discount)
-**Picture:** plain black card with gold text: "NO SALE."
-> No Black Friday sale.
->
-> We don't mark down art.
->
-> The Constellation Series drops January 1.
-> Code 25ORION is reserved for people who were paying attention.
->
-> rvltn216.com
-
-### 3 · Tue Dec 1 — The reveal
-**Picture:** The Constellation Series poster
-> THE CONSTELLATION SERIES
->
-> Draco. Orion. Hercules. Pegasus.
->
-> Four fragrances. One drop.
+> The Constellation Series.
 > January 1, 2027.
 >
-> Our last series lasted 72 hours. Be ready.
->
-> rvltn216.com
+> G. Anton Parfums Chicago.
 
-### 4 · Fri Dec 4 — Draco
-**Picture:** poster, cropped on "DRACO" (or the poster again)
-> DRACO — the dragon.
->
-> Coiled around the north pole of the sky for thousands of years.
->
-> Constellation Series. January 1.
-
-### 5 · Tue Dec 8 — Orion
-**Picture:** poster
-> ORION — the hunter.
->
-> The most recognized shape in the winter sky.
->
-> Constellation Series. January 1.
-> Code 25ORION takes 25% off.
-
-### 6 · Fri Dec 11 — Hercules
-> HERCULES — the hero.
+### 2 · Mon Dec 21 — Hercules
+**Picture:** Hercules label artwork
+> HERCULES
 >
 > Twelve labors. One constellation.
 >
-> Constellation Series. January 1.
+> The Constellation Series. January 1.
+> Code 25ORION takes 25% off.
 
-### 7 · Tue Dec 15 — Pegasus
-> PEGASUS — the winged horse.
+### 3 · Wed Dec 23 — Draconis
+**Picture:** Draconis label artwork
+> DRACONIS
 >
-> The last of the four.
+> The dragon that wraps the north pole of the sky.
 >
-> Constellation Series. January 1.
-> Draco. Orion. Hercules. Pegasus.
+> The Constellation Series. January 1.
 
-### 8 · Fri Dec 18 — What people say
-**Picture:** text on black (do not show names or profile photos)
+### 4 · Fri Dec 25 — Quiet holiday post
+**Picture:** the three labels side by side
+> From our house to yours.
+> See you January 1.
+
+### 5 · Sun Dec 27 — What people say
+**Picture:** text on black (no names or profile photos)
 > "There isn't one that I don't like."
 >
 > "Each one of them smells amazing... They're really strong."
@@ -102,27 +64,7 @@
 
 *(Ask the people first that you're quoting them. A quick "can I share your message?" is enough.)*
 
-### 9 · Tue Dec 22 — The survivors
-**Picture:** Green Monster 2.0 label
-> Most of our series never come back.
->
-> A rare few earn it.
->
-> Green Monster returned as 2.0 because of the love it got.
->
-> When a scent has an outpouring of love, we listen.
-> Which of our past series do you want back?
->
-> Tell us below.
-
-*(This one asks for comments, which helps reach. Reply to every comment.)*
-
-### 10 · Fri Dec 25 — Quiet holiday post
-**Picture:** the Constellation poster
-> From our house to yours.
-> See you January 1.
-
-### 11 · Mon Dec 28 — The proof
+### 6 · Mon Dec 28 — The proof
 **Picture:** the "Sold out in 72 hours" section from the website (screenshot)
 > 72 hours.
 > 2,000+ mL.
@@ -131,21 +73,21 @@
 > The Constellation Series is next.
 > 4 days.
 
-### 12 · Tue Dec 29 — 3 days
+### 7 · Tue Dec 29 — 3 days
 > 3 days.
 >
-> Draco. Orion. Hercules. Pegasus.
+> Draconis. Scorpio. Hercules.
 >
 > Code 25ORION for 25% off.
 > rvltn216.com
 
-### 13 · Wed Dec 30 — 2 days
+### 8 · Wed Dec 30 — 2 days
 > 2 days.
 >
 > Last time, you had 72 hours.
 > You'll want to be early.
 
-### 14 · Thu Dec 31 — Tonight
+### 9 · Thu Dec 31 — Tonight
 > Tonight at midnight Central.
 >
 > The Constellation Series.
@@ -153,24 +95,24 @@
 >
 > rvltn216.com
 
-### 15 · Fri Jan 1, 12:00 AM Central — Live
+### 10 · Fri Jan 1, 12:00 AM Central — Live
 > It's live.
 >
 > THE CONSTELLATION SERIES
-> Draco. Orion. Hercules. Pegasus.
+> Draconis. Scorpio. Hercules.
 >
 > rvltn216.com
 > Code 25ORION.
 
-### 16 · Jan 1, a few hours later — Status updates (post as it sells)
-> Draco: gone.   *(only post what is true — update as items sell out)*
+### 11 · Jan 1, a few hours later — Status updates (post as it sells)
+> Draconis: gone.   *(only post what is true — update as items sell out)*
 
 ---
 
 ## Replies you can copy
 
 **"How much?"**
-> 5 mL is $22.50, 10 mL is $45, 20 mL is $85, 30 mL is $120. Free shipping over $50. The Constellation Series drops January 1.
+> Prices are on rvltn216.com when the series drops January 1.
 
 **"Is it available?" (right now)**
 > The Quantum Series has sold out. The Constellation Series drops January 1. Set a reminder and use code 25ORION for 25% off.
@@ -189,8 +131,8 @@
 
 ---
 
-## Things to check before you post
+## Before you post
 
 - Update the numbers if they change. Only use what's true.
-- Keep the code **25ORION** only for the next series (it works on any purchase, so post it when the drop is close).
-- If you take the Constellation names from the poster, keep them in this order: Draco, Orion, Hercules, Pegasus.
+- Keep the fragrance order the same everywhere: Draconis, Scorpio, Hercules.
+- Orion and Pegasus are not in this plan. Add them when you have their artwork.

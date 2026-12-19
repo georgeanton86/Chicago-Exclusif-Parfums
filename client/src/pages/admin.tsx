@@ -66,7 +66,7 @@ export default function Admin() {
 
   if (!password) {
     return <main className="mx-auto flex min-h-[100dvh] max-w-sm flex-col justify-center px-6">
-      <p className="eyebrow text-primary">Chicago Exclusif Parfums</p>
+      <p className="eyebrow text-primary">G. Anton Parfums Chicago</p>
       <h1 className="mt-4 font-serif text-4xl">Orders</h1>
       <form onSubmit={signIn} className="mt-8 space-y-4">
         <label htmlFor="admin-password" className="eyebrow block">Password</label>
@@ -80,7 +80,7 @@ export default function Admin() {
 
   return <main className="house-wrap py-10 md:py-16">
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="eyebrow text-primary">Chicago Exclusif Parfums</p><h1 className="mt-2 font-serif text-5xl">Orders</h1></div>
+      <div><p className="eyebrow text-primary">G. Anton Parfums Chicago</p><h1 className="mt-2 font-serif text-5xl">Orders</h1></div>
       <div className="flex gap-3">
         <button type="button" className="house-button" onClick={() => void load(password)} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button>
         <button type="button" className="house-link" onClick={() => { setPassword(""); setData(null); try { sessionStorage.removeItem(storageKey); } catch { /* ignore */ } }}>Sign out</button>

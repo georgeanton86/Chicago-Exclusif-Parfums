@@ -5,11 +5,11 @@ import { Link } from "wouter";
 import { preorderTerms } from "@shared/rvltn";
 
 const questions = [
-  ["What is Chicago Exclusif Parfums?", "An independent fragrance house whose own blends and striking scent artwork invite exploration. Every series has sold out, including the Quantum Series, and the archive keeps the artwork."],
+  ["What is G. Anton Parfums Chicago?", "An independent fragrance house whose own blends and striking scent artwork invite exploration. Every series has sold out, including the Quantum Series, and the archive keeps the artwork."],
   ["What does backorder / paid waitlist mean?", preorderTerms],
   ["Which blends have sold out?", "Dreamer, Sleep Paralysis, Green Monster, Duality, PREX2026 and the Quantum Series have all sold out and cannot be purchased."],
   ["How fast did the Quantum Series sell out?", "In 72 hours, with more than 2,000 mL sold."],
-  ["What is available now?", "Nothing right now. Every series has sold out, including the Quantum Series. The next series, The Constellation Series (Draco, Orion, Hercules and Pegasus), drops January 1, 2027. Rarely does a series last long enough to buy, so be ready. Use code 25ORION for 25% off."],
+  ["What is available now?", "Nothing right now. Every series has sold out, including the Quantum Series. The next series, The Constellation Series (Draconis, Scorpio and Hercules), drops January 1, 2027. Rarely does a series last long enough to buy, so be ready. Use code 25ORION for 25% off."],
   ["Will a mixed order ship separately?", "No. Your order ships together."],
   ["Which sizes and prices can I choose?", "5 mL is $22.50; 10 mL is $45; 20 mL is $85; 30 mL is $120. These are fragrance decants. The original artwork is displayed unchanged and does not promise the illustrated retail bottle packaging."],
   ["What does Duality smell like?", "Duality explores light and darkness. Its scent notes have not yet been published."],
@@ -20,5 +20,5 @@ const questions = [
   ["Where can I find order policies?", "Our policies page contains the terms and return policy. For questions about an existing purchase, use the contact information included with your order."],
 ];
 export default function FAQ() {
-  return <div className="min-h-[100dvh]"><Header /><main className="house-wrap pb-24 pt-36"><p className="eyebrow text-primary">Chicago Exclusif Parfums / Useful details</p><h1 className="mt-5 font-serif text-6xl sm:text-8xl">A little clarity.</h1><div className="mt-14 max-w-3xl"><Accordion type="single" collapsible>{questions.map(([title, answer], i) => <AccordionItem key={title} value={String(i)}><AccordionTrigger className="py-6 text-left text-sm">{title}</AccordionTrigger><AccordionContent className="max-w-2xl text-sm leading-7 text-muted-foreground">{answer}</AccordionContent></AccordionItem>)}</Accordion><div className="mt-10 flex flex-wrap gap-8"><Link href="/shop" className="house-link">The collection</Link><Link href="/policy" className="house-link">Order policies</Link></div></div></main><Footer /></div>;
+  return <div className="min-h-[100dvh]"><Header /><main className="house-wrap pb-24 pt-36"><p className="eyebrow text-primary">G. Anton Parfums Chicago / Useful details</p><h1 className="mt-5 font-serif text-6xl sm:text-8xl">A little clarity.</h1><div className="mt-14 max-w-3xl"><Accordion type="single" collapsible>{questions.map(([title, answer], i) => <AccordionItem key={title} value={String(i)}><AccordionTrigger className="py-6 text-left text-sm">{title}</AccordionTrigger><AccordionContent className="max-w-2xl text-sm leading-7 text-muted-foreground">{answer}</AccordionContent></AccordionItem>)}</Accordion><div className="mt-10 flex flex-wrap gap-8"><Link href="/shop" className="house-link">The collection</Link><Link href="/policy" className="house-link">Order policies</Link></div></div></main><Footer /></div>;
 }
