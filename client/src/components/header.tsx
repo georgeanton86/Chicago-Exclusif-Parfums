@@ -13,7 +13,7 @@ export default function Header({ cartCount, onCartClick }: HeaderProps = {}) {
   const showBag = onCartClick ?? (() => setBagOpen(true));
   return <><header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/95 backdrop-blur-md">
     <div className="house-wrap flex h-20 items-center justify-between gap-5">
-      <Link href="/" aria-label="G. Anton Parfums Chicago home" className="flex flex-col leading-none"><span className="font-serif text-xl uppercase tracking-[.14em] sm:text-2xl">G. Anton</span><span className="eyebrow mt-1 !text-[9px] tracking-[.5em]">Parfums · Chicago</span></Link>
+      <Link href="/" aria-label="G. Anton Parfums Chicago home" className="flex items-center gap-3"><img src="/logo-ga.png" alt="" aria-hidden="true" className="h-10 w-10 sm:h-11 sm:w-11" /><span className="flex flex-col leading-none"><span className="font-serif text-xl uppercase tracking-[.14em] sm:text-2xl">G. Anton</span><span className="eyebrow mt-1 !text-[9px] tracking-[.5em]">Parfums · Chicago</span></span></Link>
       <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex">
         <Link href="/shop" className="eyebrow hover:text-primary">The collection</Link>
         <a href="/#about" className="eyebrow hover:text-primary">The house</a>
