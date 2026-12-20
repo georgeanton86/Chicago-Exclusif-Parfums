@@ -74,10 +74,10 @@ export const quantumSet = {
 export const hardCologneSizes = [10, 30] as const;          // grams
 export const hardColognePrices = ["30.00", "60.00"] as const;
 export const hardColognes = [
-  ["wild-swim", "WILD SWIM", "wild-swim.jpg", "Hard cologne. Solid parfum. Wild vetiver.", "Wild vetiver"],
-  ["moon-tea", "MOON TEA", "moon-tea.jpg", "Hard cologne. Solid parfum.", ""],
-  ["azure-talisman", "AZURE TALISMAN", "azure-talisman.jpg", "Solid parfum. Wild vetiver, imagination. Bold, fresh, sophisticated.", "Wild vetiver · Imagination"],
-  ["blue-symphony", "BLUE SYMPHONY", "blue-symphony.jpg", "Hard cologne. Solid parfum.", ""],
+  ["wild-swim", "WILD SWIM", "wild-swim.jpg", "Hard cologne. Solid parfum. Inspired by Wild Vetiver × Afternoon Swim.", "Wild Vetiver · Afternoon Swim"],
+  ["moon-tea", "MOON TEA", "moon-tea.jpg", "Hard cologne. Solid parfum. Inspired by Moon Tale × Rain Tea.", "Moon Tale · Rain Tea"],
+  ["azure-talisman", "AZURE TALISMAN", "azure-talisman.jpg", "Solid parfum. Blue Talisman, Wild Vetiver, Imagination. Bold, fresh, sophisticated.", "Blue Talisman · Wild Vetiver · Imagination"],
+  ["blue-symphony", "BLUE SYMPHONY", "blue-symphony.jpg", "Hard cologne. Solid parfum. Inspired by Blue Talisman × Symphony.", "Blue Talisman · Symphony"],
   ["green-monster-tin", "GREEN MONSTER HARD COLOGNE", "green-monster.jpg", "Green Monster as a hard cologne.", ""],
 ].map(([slug, name, file, description, notes], index) => ({
   slug, name, description, notes, imageUrl: `/assets/hard-cologne/${file}`,

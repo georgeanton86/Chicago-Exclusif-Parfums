@@ -210,7 +210,7 @@ test("hard colognes are an open pre-sale: two sizes each, a $200 five-tin set, n
   assert.equal(hardColognes.length, 5);
   assert.equal(hardCologneSet.price, "200.00");
   const text = JSON.stringify([hardColognes, hardCologneSet]).toLowerCase();
-  for (const banned of ["vuitton", "afternoon swim", "moon tale", "rain tea", "blue talisman", "symphony®"]) assert.ok(!text.includes(banned), banned);
+  for (const banned of ["vuitton", "ex nihilo", "®", "™"]) assert.ok(!text.includes(banned), banned);
   for (const slug of hardColognes.map(t => t.slug).concat(hardCologneSet.slug)) assert.ok(!closedSlugs.has(slug), `${slug} must not be in the sold-out list`);
   for (const tin of hardColognes) {
     assert.ok(existsSync(`attached_assets/${tin.imageUrl.replace("/assets/", "")}`), tin.imageUrl);

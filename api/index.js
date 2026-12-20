@@ -242,10 +242,10 @@ var quantumSet = {
 var hardCologneSizes = [10, 30];
 var hardColognePrices = ["30.00", "60.00"];
 var hardColognes = [
-  ["wild-swim", "WILD SWIM", "wild-swim.jpg", "Hard cologne. Solid parfum. Wild vetiver.", "Wild vetiver"],
-  ["moon-tea", "MOON TEA", "moon-tea.jpg", "Hard cologne. Solid parfum.", ""],
-  ["azure-talisman", "AZURE TALISMAN", "azure-talisman.jpg", "Solid parfum. Wild vetiver, imagination. Bold, fresh, sophisticated.", "Wild vetiver \xB7 Imagination"],
-  ["blue-symphony", "BLUE SYMPHONY", "blue-symphony.jpg", "Hard cologne. Solid parfum.", ""],
+  ["wild-swim", "WILD SWIM", "wild-swim.jpg", "Hard cologne. Solid parfum. Inspired by Wild Vetiver \xD7 Afternoon Swim.", "Wild Vetiver \xB7 Afternoon Swim"],
+  ["moon-tea", "MOON TEA", "moon-tea.jpg", "Hard cologne. Solid parfum. Inspired by Moon Tale \xD7 Rain Tea.", "Moon Tale \xB7 Rain Tea"],
+  ["azure-talisman", "AZURE TALISMAN", "azure-talisman.jpg", "Solid parfum. Blue Talisman, Wild Vetiver, Imagination. Bold, fresh, sophisticated.", "Blue Talisman \xB7 Wild Vetiver \xB7 Imagination"],
+  ["blue-symphony", "BLUE SYMPHONY", "blue-symphony.jpg", "Hard cologne. Solid parfum. Inspired by Blue Talisman \xD7 Symphony.", "Blue Talisman \xB7 Symphony"],
   ["green-monster-tin", "GREEN MONSTER HARD COLOGNE", "green-monster.jpg", "Green Monster as a hard cologne.", ""]
 ].map(([slug, name, file, description, notes], index) => ({
   slug,
