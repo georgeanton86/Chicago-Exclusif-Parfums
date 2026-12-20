@@ -2,6 +2,7 @@ import express, { type Express } from "express";
 import type Stripe from "stripe";
 import { getStripeClient, getStripeSync } from "./stripeClient";
 import { handlePaymentIntentNotification } from "./payments";
+import { handleMembershipEvent } from "./members";
 
 type WebhookDependencies = {
   getSync: () => Promise<{ processWebhook(payload: Buffer | string, signature: string | undefined): Promise<void> }>;
@@ -26,6 +27,7 @@ export function registerStripeWebhook(
           event.type === "payment_intent.payment_failed") {
         await handlePaymentIntentNotification(await getClient(), event.type, event.data.object.id);
       }
+      await handleMembershipEvent(await getClient(), event);
       res.json({ received: true });
     } catch (error) {
       console.error("Stripe webhook failed:", error);

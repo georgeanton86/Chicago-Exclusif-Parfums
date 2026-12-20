@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { createHash, timingSafeEqual } from "crypto";
 import { listPaidOrders } from "./payments";
+import { listMembersForAdmin } from "./members";
 import { storage } from "./storage";
 import { quantumSet, quantumSlugs, quantumStockMl, rvltnOffers } from "@shared/rvltn";
 
@@ -82,6 +83,22 @@ function throttled(ip: string): boolean {
 }
 
 export function registerAdminRoutes(app: Express) {
+  app.get("/api/admin/members", async (req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    const ip = req.ip || "unknown";
+    if (throttled(ip)) return res.status(429).json({ message: "Too many attempts. Try again in a few minutes." });
+    const verdict = checkAdminPassword(req.get("x-admin-password"), process.env.ADMIN_PASSWORD);
+    if (verdict === "disabled") return res.status(503).json({ message: "The orders page is not set up yet. Add ADMIN_PASSWORD in Vercel." });
+    if (verdict === "wrong") {
+      const entry = failures.get(ip) ?? { count: 0, first: Date.now() };
+      entry.count += 1; failures.set(ip, entry);
+      await new Promise(resolve => setTimeout(resolve, 600));
+      return res.status(401).json({ message: "Wrong password." });
+    }
+    try { res.json(await listMembersForAdmin()); }
+    catch (error) { console.error("Failed to load members:", error); res.status(500).json({ message: "Could not load members." }); }
+  });
+
   app.get("/api/admin/orders", async (req: Request, res: Response) => {
     res.set("Cache-Control", "no-store");
     const ip = req.ip || "unknown";

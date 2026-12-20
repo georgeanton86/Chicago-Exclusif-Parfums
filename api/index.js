@@ -348,7 +348,7 @@ function poolLabel(key) {
 function poolRemaining(key, unavailable) {
   const stock = rvltnOffers.find((o) => o.productId === key)?.stockMl ?? 0;
   const used = Array.from(unavailable).reduce((sum, [id, quantity]) => {
-    const draw = poolDemand(id).find(([pool2]) => pool2 === key);
+    const draw = poolDemand(id).find(([pool3]) => pool3 === key);
     return draw ? sum + draw[1] * quantity : sum;
   }, 0);
   return Math.max(0, stock - used);
@@ -797,7 +797,7 @@ var MemStorage = class {
 var storage = new MemStorage();
 
 // server/routes.ts
-import { z } from "zod";
+import { z as z2 } from "zod";
 
 // server/stripeClient.ts
 import Stripe from "stripe";
@@ -1016,6 +1016,7 @@ async function handlePaymentIntentNotification(stripe, type, intentId) {
   if (!["payment_intent.succeeded", "payment_intent.canceled", "payment_intent.payment_failed"].includes(type))
     return;
   const intent = await stripe.paymentIntents.retrieve(intentId);
+  if (!intent.metadata?.items && !intent.metadata?.chicagoReservationId) return;
   if (intent.status === "succeeded") await recordPaidOrder(intent);
   else if (intent.metadata.chicagoReservationId)
     await reconcileChicagoIntent(stripe, intent.id, type === "payment_intent.payment_failed");
@@ -1102,6 +1103,328 @@ async function recordPaidOrderLocked(client, intent) {
 
 // server/admin.ts
 import { createHash, timingSafeEqual } from "crypto";
+
+// server/members.ts
+import { randomBytes } from "crypto";
+import { Pool as Pool2 } from "pg";
+
+// shared/membership.ts
+var memberPlans = [
+  { id: "tin", name: "The Tin", priceCents: 4500, shippingCents: 799, seats: 50, picks: ["tin"], summary: "One 30 g hard cologne tin every month." },
+  { id: "spray", name: "The Spray", priceCents: 7500, shippingCents: 799, seats: 50, picks: ["spray"], summary: "One 30 mL spray every month." },
+  { id: "duo", name: "The Spray + Tin", priceCents: 11e3, shippingCents: 0, seats: 50, picks: ["spray", "tin"], summary: "One 30 mL spray and one 30 g tin every month. Free shipping." }
+];
+function memberPlan(id) {
+  return memberPlans.find((plan) => plan.id === id);
+}
+function monthlyTotalCents(plan) {
+  return plan.priceCents + plan.shippingCents;
+}
+var dollars = (cents) => `$${(cents / 100).toFixed(2)}`;
+var choiceWindowDays = 7;
+var memberLineup = {
+  tin: hardColognes.map((tin) => ({ slug: tin.slug, name: tin.name })),
+  spray: [
+    { slug: "draconis", name: "DRACONIS" },
+    { slug: "scorpio", name: "SCORPIO" },
+    { slug: "hercules", name: "HERCULES" }
+  ]
+};
+function validateChoice(plan, choice) {
+  if (!choice || typeof choice !== "object") return { ok: false, message: "Choose your scent." };
+  const given = choice;
+  const clean = {};
+  for (const pick of plan.picks) {
+    const slug = given[pick];
+    if (typeof slug !== "string" || !memberLineup[pick].some((option) => option.slug === slug))
+      return { ok: false, message: pick === "tin" ? "Choose a tin." : "Choose a spray." };
+    clean[pick] = slug;
+  }
+  for (const key of Object.keys(given))
+    if (!plan.picks.includes(key)) return { ok: false, message: "That item is not part of your plan." };
+  return { ok: true, choice: clean };
+}
+function renewalTerms(plan) {
+  const total = dollars(monthlyTotalCents(plan));
+  return `You will be charged ${total} today and then every month until you cancel. Cancel any time from your member page and no further charge is made. Sales are final except where required by law.`;
+}
+
+// server/members.ts
+var pool2 = new Pool2({ connectionString: process.env.DATABASE_URL });
+var membersDdl = `CREATE TABLE IF NOT EXISTS members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  stripe_customer_id text NOT NULL,
+  stripe_subscription_id text NOT NULL UNIQUE,
+  checkout_session_id text UNIQUE,
+  plan text NOT NULL,
+  email text NOT NULL,
+  name text NOT NULL,
+  shipping jsonb NOT NULL,
+  status text NOT NULL DEFAULT 'active',
+  access_token text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  canceled_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS member_cycles (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  member_id uuid NOT NULL REFERENCES members(id),
+  invoice_id text NOT NULL UNIQUE,
+  period text NOT NULL,
+  paid_at timestamptz NOT NULL DEFAULT now(),
+  choose_by timestamptz NOT NULL,
+  choice jsonb,
+  chosen_at timestamptz,
+  amount_cents integer NOT NULL
+);`;
+var ready;
+function ensureMemberTables() {
+  ready ??= pool2.query(membersDdl).then(() => void 0, (error) => {
+    ready = void 0;
+    throw error;
+  });
+  return ready;
+}
+function membershipOpen() {
+  return process.env.MEMBERSHIP_OPEN === "true";
+}
+var MembershipError = class extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.status = status;
+  }
+};
+var SEAT_STATUSES = ["active", "past_due"];
+async function seatsTaken() {
+  await ensureMemberTables();
+  const result = await pool2.query(
+    `SELECT plan, COUNT(*)::int AS taken FROM members WHERE status = ANY($1) GROUP BY plan`,
+    [SEAT_STATUSES]
+  );
+  const taken = { tin: 0, spray: 0, duo: 0 };
+  for (const row of result.rows) if (row.plan in taken) taken[row.plan] = row.taken;
+  return taken;
+}
+async function planAvailability() {
+  const taken = await seatsTaken();
+  return memberPlans.map((plan) => ({ id: plan.id, seats: plan.seats, seatsLeft: Math.max(0, plan.seats - taken[plan.id]) }));
+}
+async function createMembershipCheckout(stripe, planId, acknowledged, baseUrl2) {
+  if (!membershipOpen()) throw new MembershipError("Memberships are opening soon.", 503);
+  const plan = memberPlan(planId);
+  if (!plan) throw new MembershipError("Unknown plan.");
+  if (acknowledged !== true) throw new MembershipError("Please accept the monthly renewal terms.");
+  const availability = (await planAvailability()).find((item) => item.id === plan.id);
+  if (availability.seatsLeft <= 0) throw new MembershipError("This plan is full.", 409);
+  const recurring = { interval: "month" };
+  const lineItems = [{
+    quantity: 1,
+    price_data: {
+      currency: "usd",
+      unit_amount: plan.priceCents,
+      recurring,
+      product_data: { name: `G. Anton Parfums Chicago membership \u2014 ${plan.name}`, description: plan.summary }
+    }
+  }];
+  if (plan.shippingCents > 0) lineItems.push({
+    quantity: 1,
+    price_data: { currency: "usd", unit_amount: plan.shippingCents, recurring, product_data: { name: "Monthly shipping" } }
+  });
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    line_items: lineItems,
+    shipping_address_collection: { allowed_countries: ["US"] },
+    billing_address_collection: "auto",
+    metadata: { plan: plan.id, kind: "membership" },
+    subscription_data: { metadata: { plan: plan.id, kind: "membership" } },
+    custom_text: { submit: { message: renewalTerms(plan) } },
+    success_url: `${baseUrl2}/membership/success?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${baseUrl2}/membership`
+  });
+  if (!session.url) throw new MembershipError("Could not start checkout.", 502);
+  return session.url;
+}
+function idOf(value) {
+  return !value ? null : typeof value === "string" ? value : value.id ?? null;
+}
+function utcMonth(seconds) {
+  return new Date(seconds * 1e3).toISOString().slice(0, 7);
+}
+function invoiceSubscriptionId(invoice) {
+  const legacy = invoice.subscription;
+  return idOf(invoice.parent?.subscription_details?.subscription) ?? idOf(legacy);
+}
+async function upsertMemberFromSession(stripe, sessionId) {
+  await ensureMemberTables();
+  const session = await stripe.checkout.sessions.retrieve(sessionId);
+  if (session.mode !== "subscription" || session.metadata?.kind !== "membership")
+    throw new MembershipError("This is not a membership checkout.", 400);
+  if (session.status !== "complete" || session.payment_status !== "paid")
+    throw new MembershipError("This membership has not been paid yet.", 402);
+  const plan = memberPlan(session.metadata?.plan ?? "");
+  const subscriptionId = idOf(session.subscription);
+  const customerId = idOf(session.customer);
+  const shipping = session.collected_information?.shipping_details;
+  const email = session.customer_details?.email;
+  if (!plan || !subscriptionId || !customerId || !email || !shipping?.address?.line1)
+    throw new MembershipError("The membership is missing details.", 422);
+  const token = randomBytes(32).toString("base64url");
+  const inserted = await pool2.query(
+    `INSERT INTO members (stripe_customer_id, stripe_subscription_id, checkout_session_id, plan, email, name, shipping, access_token)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
+     ON CONFLICT (stripe_subscription_id) DO NOTHING RETURNING *`,
+    [
+      customerId,
+      subscriptionId,
+      session.id,
+      plan.id,
+      email,
+      shipping.name || session.customer_details?.name || email,
+      JSON.stringify({ name: shipping.name, address: shipping.address }),
+      token
+    ]
+  );
+  const member = inserted.rows[0] ?? (await pool2.query(`SELECT * FROM members WHERE stripe_subscription_id = $1`, [subscriptionId])).rows[0];
+  const invoiceId = idOf(session.invoice);
+  if (invoiceId) {
+    const invoice = await stripe.invoices.retrieve(invoiceId);
+    await recordCycle(member, invoice);
+  }
+  return member;
+}
+async function recordCycle(member, invoice) {
+  if (invoice.status !== "paid" || invoice.amount_paid <= 0) return false;
+  const paidAt = invoice.status_transitions?.paid_at ?? invoice.created;
+  const result = await pool2.query(
+    `INSERT INTO member_cycles (member_id, invoice_id, period, paid_at, choose_by, amount_cents)
+     VALUES ($1, $2, $3, to_timestamp($4), to_timestamp($4) + ($5 || ' days')::interval, $6)
+     ON CONFLICT (invoice_id) DO NOTHING RETURNING id`,
+    [member.id, invoice.id, utcMonth(paidAt), paidAt, String(choiceWindowDays), invoice.amount_paid]
+  );
+  return result.rowCount === 1;
+}
+async function memberBySubscription(subscriptionId) {
+  await ensureMemberTables();
+  return (await pool2.query(`SELECT * FROM members WHERE stripe_subscription_id = $1`, [subscriptionId])).rows[0];
+}
+async function handleMembershipEvent(stripe, event) {
+  const object = event.data.object;
+  if (event.type === "checkout.session.completed") {
+    if (object.mode === "subscription" && object.metadata?.kind === "membership") await upsertMemberFromSession(stripe, object.id);
+    return;
+  }
+  if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
+    const invoice = await stripe.invoices.retrieve(object.id);
+    const subscriptionId = invoiceSubscriptionId(invoice);
+    if (!subscriptionId) return;
+    let member = await memberBySubscription(subscriptionId);
+    if (!member) {
+      const sessions = await stripe.checkout.sessions.list({ subscription: subscriptionId, limit: 1 });
+      const session = sessions.data[0];
+      if (!session || session.metadata?.kind !== "membership") return;
+      member = await upsertMemberFromSession(stripe, session.id);
+    }
+    await recordCycle(member, invoice);
+    return;
+  }
+  if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+    if (object.metadata?.kind !== "membership") return;
+    const status = event.type === "customer.subscription.deleted" ? "canceled" : ["active", "trialing"].includes(object.status) ? "active" : object.status === "past_due" ? "past_due" : "canceled";
+    await ensureMemberTables();
+    await pool2.query(
+      `UPDATE members SET status = $2, canceled_at = CASE WHEN $2 = 'canceled' THEN COALESCE(canceled_at, now()) ELSE NULL END
+       WHERE stripe_subscription_id = $1`,
+      [object.id, status]
+    );
+  }
+}
+async function memberByToken(token) {
+  if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return void 0;
+  await ensureMemberTables();
+  return (await pool2.query(`SELECT * FROM members WHERE access_token = $1`, [token])).rows[0];
+}
+async function currentCycle(memberId) {
+  return (await pool2.query(
+    `SELECT * FROM member_cycles WHERE member_id = $1 ORDER BY paid_at DESC LIMIT 1`,
+    [memberId]
+  )).rows[0];
+}
+async function memberView(member) {
+  const plan = memberPlan(member.plan);
+  const cycle = await currentCycle(member.id);
+  const open = cycle && !cycle.choice && new Date(cycle.choose_by).getTime() > Date.now();
+  return {
+    name: member.name,
+    email: member.email,
+    status: member.status,
+    plan: { id: plan.id, name: plan.name, picks: plan.picks, monthlyCents: monthlyTotalCents(plan) },
+    cycle: cycle ? {
+      period: cycle.period,
+      paidAt: cycle.paid_at,
+      chooseBy: cycle.choose_by,
+      choice: cycle.choice,
+      chosenAt: cycle.chosen_at,
+      canChoose: Boolean(open && member.status !== "canceled"),
+      housePick: !cycle.choice && new Date(cycle.choose_by).getTime() <= Date.now()
+    } : null
+  };
+}
+async function chooseForCurrentCycle(member, choice) {
+  const plan = memberPlan(member.plan);
+  const checked = validateChoice(plan, choice);
+  if (!checked.ok) throw new MembershipError(checked.message, 400);
+  if (member.status === "canceled") throw new MembershipError("This membership is canceled.", 409);
+  const cycle = await currentCycle(member.id);
+  if (!cycle) throw new MembershipError("Your first payment has not been recorded yet. Try again in a minute.", 409);
+  if (cycle.choice) throw new MembershipError("You already chose this month. Your choice is final.", 409);
+  if (new Date(cycle.choose_by).getTime() <= Date.now())
+    throw new MembershipError("The choosing window for this month has closed. We will choose for you.", 409);
+  const updated = await pool2.query(
+    `UPDATE member_cycles SET choice = $2::jsonb, chosen_at = now() WHERE id = $1 AND choice IS NULL RETURNING id`,
+    [cycle.id, JSON.stringify(checked.choice)]
+  );
+  if (updated.rowCount !== 1) throw new MembershipError("You already chose this month. Your choice is final.", 409);
+  return checked.choice;
+}
+async function billingPortalUrl(stripe, member, baseUrl2) {
+  const session = await stripe.billingPortal.sessions.create({
+    customer: member.stripe_customer_id,
+    return_url: `${baseUrl2}/member/${member.access_token}`
+  });
+  return session.url;
+}
+async function listMembersForAdmin() {
+  await ensureMemberTables();
+  const rows = (await pool2.query(
+    `SELECT m.*, c.period, c.paid_at, c.choose_by, c.choice, c.chosen_at, c.amount_cents
+     FROM members m LEFT JOIN LATERAL (
+       SELECT * FROM member_cycles WHERE member_id = m.id ORDER BY paid_at DESC LIMIT 1
+     ) c ON true ORDER BY m.created_at DESC`
+  )).rows;
+  const taken = await seatsTaken();
+  return {
+    seats: memberPlans.map((plan) => ({ id: plan.id, name: plan.name, taken: taken[plan.id], seats: plan.seats })),
+    members: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      plan: row.plan,
+      status: row.status,
+      shipping: row.shipping,
+      joinedAt: row.created_at,
+      cycle: row.period ? {
+        period: row.period,
+        paidAt: row.paid_at,
+        chooseBy: row.choose_by,
+        choice: row.choice,
+        chosenAt: row.chosen_at,
+        amountCents: row.amount_cents,
+        housePick: !row.choice && new Date(row.choose_by).getTime() <= Date.now()
+      } : null
+    }))
+  };
+}
+
+// server/admin.ts
 var sha = (value) => createHash("sha256").update(value).digest();
 function checkAdminPassword(supplied, expected) {
   if (!expected) return "disabled";
@@ -1178,6 +1501,26 @@ function throttled(ip) {
   return entry.count >= 8;
 }
 function registerAdminRoutes(app2) {
+  app2.get("/api/admin/members", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const ip = req.ip || "unknown";
+    if (throttled(ip)) return res.status(429).json({ message: "Too many attempts. Try again in a few minutes." });
+    const verdict = checkAdminPassword(req.get("x-admin-password"), process.env.ADMIN_PASSWORD);
+    if (verdict === "disabled") return res.status(503).json({ message: "The orders page is not set up yet. Add ADMIN_PASSWORD in Vercel." });
+    if (verdict === "wrong") {
+      const entry = failures.get(ip) ?? { count: 0, first: Date.now() };
+      entry.count += 1;
+      failures.set(ip, entry);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return res.status(401).json({ message: "Wrong password." });
+    }
+    try {
+      res.json(await listMembersForAdmin());
+    } catch (error) {
+      console.error("Failed to load members:", error);
+      res.status(500).json({ message: "Could not load members." });
+    }
+  });
   app2.get("/api/admin/orders", async (req, res) => {
     res.set("Cache-Control", "no-store");
     const ip = req.ip || "unknown";
@@ -1201,33 +1544,108 @@ function registerAdminRoutes(app2) {
   });
 }
 
+// server/membershipRoutes.ts
+import { z } from "zod";
+function baseUrl(req) {
+  return (process.env.PUBLIC_URL ?? `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+}
+function fail(res, error) {
+  if (error instanceof MembershipError) return res.status(error.status).json({ message: error.message });
+  console.error("Membership request failed:", error);
+  return res.status(500).json({ message: "Something went wrong. Please try again." });
+}
+function registerMembershipRoutes(app2) {
+  app2.get("/api/membership/plans", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      res.json({ open: membershipOpen(), plans: await planAvailability() });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+  app2.post("/api/membership/checkout", async (req, res) => {
+    const parsed = z.object({ plan: z.string().max(20), acknowledged: z.boolean() }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Invalid request." });
+    try {
+      res.json({ url: await createMembershipCheckout(await getStripeClient(), parsed.data.plan, parsed.data.acknowledged, baseUrl(req)) });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+  app2.get("/api/membership/session/:id", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(req.params.id)) return res.status(400).json({ message: "Invalid session." });
+    try {
+      const member = await upsertMemberFromSession(await getStripeClient(), req.params.id);
+      res.json({ token: member.access_token, plan: member.plan });
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+  app2.get("/api/member/:token", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const member = await memberByToken(req.params.token);
+      if (!member) return res.status(404).json({ message: "Member link not found." });
+      res.json(await memberView(member));
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+  app2.post("/api/member/:token/choice", async (req, res) => {
+    try {
+      const member = await memberByToken(req.params.token);
+      if (!member) return res.status(404).json({ message: "Member link not found." });
+      await chooseForCurrentCycle(member, req.body?.choice);
+      res.json(await memberView(member));
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+  app2.post("/api/member/:token/portal", async (req, res) => {
+    try {
+      const member = await memberByToken(req.params.token);
+      if (!member) return res.status(404).json({ message: "Member link not found." });
+      try {
+        res.json({ url: await billingPortalUrl(await getStripeClient(), member, baseUrl(req)) });
+      } catch (error) {
+        console.error("Billing portal failed:", error);
+        res.status(503).json({ message: "Billing management is not available yet. Please contact us to change or cancel." });
+      }
+    } catch (error) {
+      fail(res, error);
+    }
+  });
+}
+
 // server/routes.ts
-var checkoutSchema = z.object({
-  checkoutKey: z.string().uuid(),
-  items: z.array(z.object({
-    variantId: z.string().min(1),
-    quantity: z.number().int().min(1).max(100)
+var checkoutSchema = z2.object({
+  checkoutKey: z2.string().uuid(),
+  items: z2.array(z2.object({
+    variantId: z2.string().min(1),
+    quantity: z2.number().int().min(1).max(100)
   })).min(1).max(30).refine(
     (items) => new Set(items.map((item) => item.variantId)).size === items.length,
     "Duplicate items are not allowed"
   ),
-  promoCode: z.string().max(40).optional().nullable(),
-  customerEmail: z.string().email().max(254),
-  customerName: z.string().trim().min(1).max(100),
-  policyAcknowledged: z.literal(true),
-  decantAcknowledged: z.boolean().optional(),
-  preorderAcknowledged: z.boolean().optional(),
-  address: z.object({
-    line1: z.string().trim().min(1).max(200),
-    line2: z.string().trim().max(200).optional(),
-    city: z.string().trim().min(1).max(100),
-    state: z.string().trim().min(1).max(100),
-    postal_code: z.string().trim().min(1).max(30),
-    country: z.literal("US")
+  promoCode: z2.string().max(40).optional().nullable(),
+  customerEmail: z2.string().email().max(254),
+  customerName: z2.string().trim().min(1).max(100),
+  policyAcknowledged: z2.literal(true),
+  decantAcknowledged: z2.boolean().optional(),
+  preorderAcknowledged: z2.boolean().optional(),
+  address: z2.object({
+    line1: z2.string().trim().min(1).max(200),
+    line2: z2.string().trim().max(200).optional(),
+    city: z2.string().trim().min(1).max(100),
+    state: z2.string().trim().min(1).max(100),
+    postal_code: z2.string().trim().min(1).max(30),
+    country: z2.literal("US")
   })
 });
 async function registerRoutes(app2) {
   registerAdminRoutes(app2);
+  registerMembershipRoutes(app2);
   app2.get("/api/products", async (req, res) => {
     try {
       const allProducts = (await storage.getAllProducts()).filter((product) => product.isActive);
@@ -1274,7 +1692,7 @@ async function registerRoutes(app2) {
   });
   app2.get("/api/checkout-availability/:checkoutKey", async (req, res) => {
     res.set("Cache-Control", "no-store");
-    const key = z.string().uuid().safeParse(req.params.checkoutKey);
+    const key = z2.string().uuid().safeParse(req.params.checkoutKey);
     if (!key.success) return res.status(400).json({ message: "Invalid checkout key" });
     try {
       const variants = (await storage.getAllProductVariants()).filter((variant) => variant.isActive);
@@ -1371,9 +1789,9 @@ async function registerRoutes(app2) {
   });
   app2.post("/api/complete-stripe-payment", async (req, res) => {
     try {
-      const { paymentIntentId, clientSecret } = z.object({
-        paymentIntentId: z.string().regex(/^pi_[a-zA-Z0-9]+$/),
-        clientSecret: z.string().min(10)
+      const { paymentIntentId, clientSecret } = z2.object({
+        paymentIntentId: z2.string().regex(/^pi_[a-zA-Z0-9]+$/),
+        clientSecret: z2.string().min(10)
       }).parse(req.body);
       const stripe = await getStripeClient();
       const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
@@ -1392,7 +1810,7 @@ async function registerRoutes(app2) {
         ...intent.metadata.preorderAcknowledged === "true" ? { preorderTerms: intent.metadata.preorderTerms || preorderTerms } : {}
       });
     } catch (error) {
-      if (error instanceof z.ZodError) return res.status(400).json({ message: "Invalid payment confirmation" });
+      if (error instanceof z2.ZodError) return res.status(400).json({ message: "Invalid payment confirmation" });
       console.error("Payment confirmation failed:", error);
       res.status(503).json({ message: "Payment status could not be confirmed. Please retry; do not pay again." });
     }
@@ -1447,6 +1865,7 @@ function registerStripeWebhook(app2, { getSync, getClient } = { getSync: getStri
       if (event.type === "payment_intent.succeeded" || event.type === "payment_intent.canceled" || event.type === "payment_intent.payment_failed") {
         await handlePaymentIntentNotification(await getClient(), event.type, event.data.object.id);
       }
+      await handleMembershipEvent(await getClient(), event);
       res.json({ received: true });
     } catch (error) {
       console.error("Stripe webhook failed:", error);
@@ -1500,9 +1919,9 @@ app.use((req, res, next) => {
   });
   next();
 });
-var ready;
+var ready2;
 function createApp() {
-  ready ??= (async () => {
+  ready2 ??= (async () => {
     if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
     await runMigrations({ databaseUrl: process.env.DATABASE_URL });
     const server = await registerRoutes(app);
@@ -1514,7 +1933,7 @@ function createApp() {
     if (process.env.VERCEL && process.env.PUBLIC_URL) await initializeStripeIntegration();
     return server;
   })();
-  return ready;
+  return ready2;
 }
 
 // serverless/index.ts

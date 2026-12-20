@@ -19,6 +19,7 @@ export default function Header({ cartCount, onCartClick, bar = true }: HeaderPro
       <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
         <Link href="/shop" className="eyebrow hover:text-primary">The collection</Link>
         <a href="/#about" className="eyebrow hover:text-primary">The house</a>
+        <Link href="/membership" className="eyebrow hover:text-primary">Membership</Link>
         <Link href="/faq" className="eyebrow hover:text-primary">Questions</Link>
       </nav>
       <button onClick={() => setOpen(!open)} className="justify-self-start p-2 md:hidden" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open}>{open ? <X size={22} /> : <Menu size={22} />}</button>
@@ -26,7 +27,7 @@ export default function Header({ cartCount, onCartClick, bar = true }: HeaderPro
       <button onClick={showBag} className="flex items-center gap-2 justify-self-end p-2 text-xs" aria-label={`Open bag, ${count} items`}><ShoppingBag size={18} /><span className="hidden sm:inline">Bag</span> ({count})</button>
     </div>
     {open && <nav aria-label="Mobile navigation" className="house-wrap flex flex-col gap-6 border-t border-border py-7 md:hidden">
-      <Link href="/shop" onClick={() => setOpen(false)} className="eyebrow">The collection</Link><a href="/#about" onClick={() => setOpen(false)} className="eyebrow">The house</a><Link href="/faq" onClick={() => setOpen(false)} className="eyebrow">Questions</Link><Link href="/policy" onClick={() => setOpen(false)} className="eyebrow">Policies</Link>
+      <Link href="/shop" onClick={() => setOpen(false)} className="eyebrow">The collection</Link><a href="/#about" onClick={() => setOpen(false)} className="eyebrow">The house</a><Link href="/membership" onClick={() => setOpen(false)} className="eyebrow">Membership</Link><Link href="/faq" onClick={() => setOpen(false)} className="eyebrow">Questions</Link><Link href="/policy" onClick={() => setOpen(false)} className="eyebrow">Policies</Link>
     </nav>}
   </header><Bag open={bagOpen} onOpenChange={setBagOpen} /></>;
 }

@@ -216,6 +216,10 @@ export async function handlePaymentIntentNotification(
   // Events can be duplicated or delivered after a later transition. Stripe's
   // current state, not the event's embedded snapshot, decides what happens.
   const intent = await stripe.paymentIntents.retrieve(intentId);
+  // Payments we did not create as a shop order (for example monthly membership invoices) carry no
+  // order details. They are handled by the membership code, so skip them instead of failing and
+  // making Stripe retry the webhook for days.
+  if (!intent.metadata?.items && !intent.metadata?.chicagoReservationId) return;
   if (intent.status === "succeeded") await recordPaidOrder(intent);
   else if (intent.metadata.chicagoReservationId)
     await reconcileChicagoIntent(stripe, intent.id, type === "payment_intent.payment_failed");

@@ -8,6 +8,11 @@ type Order = {
 };
 type Data = { orders: Order[]; totals: { orders: number; grossCents: number; mlSold: number; byProduct: { name: string; ml: number; units: number }[] } };
 
+type MemberData = {
+  seats: { id: string; name: string; taken: number; seats: number }[];
+  members: { id: string; name: string; email: string; plan: string; status: string; shipping: Shipping; joinedAt: string;
+    cycle: null | { period: string; paidAt: string; chooseBy: string; choice: Record<string, string> | null; amountCents: number; housePick: boolean } }[];
+};
 const storageKey = "cep-admin-password";
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -20,6 +25,7 @@ export default function Admin() {
   const [password, setPassword] = useState(() => { try { return sessionStorage.getItem(storageKey) ?? ""; } catch { return ""; } });
   const [input, setInput] = useState("");
   const [data, setData] = useState<Data | null>(null);
+  const [members, setMembers] = useState<MemberData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState("");
@@ -43,6 +49,8 @@ export default function Admin() {
         throw new Error(body.message || "Could not load orders.");
       }
       setData(body as Data);
+      const membersResponse = await fetch("/api/admin/members", { headers: { "x-admin-password": pw }, cache: "no-store" });
+      if (membersResponse.ok) setMembers(await membersResponse.json());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load orders.");
     } finally { setLoading(false); }
@@ -98,6 +106,17 @@ export default function Admin() {
         <div className="mt-4 divide-y divide-border border-y border-border">
           {data.totals.byProduct.map(row => <div key={row.name} className="flex items-baseline justify-between gap-4 py-3 text-sm"><span>{row.name}</span><span className="text-muted-foreground">{row.units} {row.units === 1 ? "bottle" : "bottles"} · <span className="text-foreground">{row.ml.toLocaleString("en-US")} mL</span></span></div>)}
         </div>
+      </section>}
+      {members && <section className="mt-12">
+        <h2 className="eyebrow text-primary">Memberships</h2>
+        <div className="mt-4 grid gap-px bg-border sm:grid-cols-3">{members.seats.map(seat => <div key={seat.id} className="bg-background p-5"><p className="eyebrow !text-[10px]">{seat.name}</p><p className="mt-2 font-serif text-4xl text-primary">{seat.taken} <span className="text-lg text-muted-foreground">/ {seat.seats} seats</span></p></div>)}</div>
+        {members.members.length === 0 && <p className="mt-6 text-sm text-muted-foreground">No members yet.</p>}
+        <div className="mt-4 space-y-px bg-border">{members.members.map(member => <article key={member.id} className="bg-background p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="font-serif text-2xl">{member.name} <span className="text-sm text-muted-foreground">· {member.plan}</span></p><p className={`eyebrow !text-[10px] ${member.status === "active" ? "text-primary" : "text-[#edaaa0]"}`}>{member.status}</p></div>
+          {member.cycle ? <p className="mt-3 text-sm">{member.cycle.period} · paid {money(member.cycle.amountCents)} · {member.cycle.choice ? <>chose <strong>{Object.entries(member.cycle.choice).map(([k, v]) => `${k}: ${v}`).join(", ")}</strong></> : member.cycle.housePick ? <strong className="text-primary">window closed: YOUR PICK</strong> : <>hasn’t chosen yet (until {new Date(member.cycle.chooseBy).toLocaleDateString()})</>}</p> : <p className="mt-3 text-sm text-muted-foreground">Payment not recorded yet.</p>}
+          <p className="mt-3 whitespace-pre-line text-xs text-muted-foreground">{addressLines(member.shipping).join("\n")}</p>
+          <p className="mt-2 text-xs"><a className="house-link" href={`mailto:${member.email}`}>{member.email}</a></p>
+        </article>)}</div>
       </section>}
       <section className="mt-12">
         <h2 className="eyebrow text-primary">All orders · newest first</h2>
