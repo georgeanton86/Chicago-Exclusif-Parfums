@@ -7,6 +7,7 @@ import { getStripeClient, getStripePublishableKey } from "./stripeClient";
 import { CheckoutConflict, getOrCreateChicagoIntent, getPaidQuantities, getUnavailableQuantities, priceCart,
   recordPaidOrder, reserveChicagoCheckout } from "./payments";
 import { registerAdminRoutes } from "./admin";
+import { sendPendingAlertsQuickly } from "./alerts";
 import { registerMembershipRoutes } from "./membershipRoutes";
 import { isChicagoVariant } from "@shared/chicago";
 import { parsePromoCodes } from "@shared/promotions";
@@ -222,6 +223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (intent.status !== "succeeded")
         return res.status(409).json({ message: "Payment is not complete yet" });
       const order = await recordPaidOrder(intent);
+      await sendPendingAlertsQuickly();
       res.json({ success: true, orderId: order.id, total: (order.amount_cents / 100).toFixed(2),
         customerEmail: order.customer_email, customerName: order.customer_name,
         hasPreorder: intent.metadata.preorderAcknowledged === "true",

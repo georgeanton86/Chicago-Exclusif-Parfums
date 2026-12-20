@@ -348,7 +348,7 @@ function poolLabel(key) {
 function poolRemaining(key, unavailable) {
   const stock = rvltnOffers.find((o) => o.productId === key)?.stockMl ?? 0;
   const used = Array.from(unavailable).reduce((sum, [id, quantity]) => {
-    const draw = poolDemand(id).find(([pool3]) => pool3 === key);
+    const draw = poolDemand(id).find(([pool4]) => pool4 === key);
     return draw ? sum + draw[1] * quantity : sum;
   }, 0);
   return Math.max(0, stock - used);
@@ -1144,6 +1144,10 @@ function validateChoice(plan, choice) {
     if (!plan.picks.includes(key)) return { ok: false, message: "That item is not part of your plan." };
   return { ok: true, choice: clean };
 }
+function choiceLabel(choice) {
+  if (!choice) return "";
+  return ["spray", "tin"].filter((pick) => choice[pick]).map((pick) => `${pick === "spray" ? "Spray" : "Tin"}: ${memberLineup[pick].find((o) => o.slug === choice[pick])?.name ?? choice[pick]}`).join(" \xB7 ");
+}
 function renewalTerms(plan) {
   const total = dollars(monthlyTotalCents(plan));
   return `You will be charged ${total} today and then every month until you cancel. Cancel any time from your member page and no further charge is made. Sales are final except where required by law.`;
@@ -1424,6 +1428,141 @@ async function listMembersForAdmin() {
   };
 }
 
+// server/alerts.ts
+import { Pool as Pool3 } from "pg";
+var pool3 = new Pool3({ connectionString: process.env.DATABASE_URL, max: 2 });
+var alertsDdl = `CREATE TABLE IF NOT EXISTS order_alerts (
+  kind text NOT NULL,
+  ref text NOT NULL,
+  sent_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (kind, ref)
+);`;
+var ready2;
+function ensureAlertsTable() {
+  ready2 ??= pool3.query(alertsDdl).then(() => void 0, (error) => {
+    ready2 = void 0;
+    throw error;
+  });
+  return ready2;
+}
+var RECENT_DAYS = 3;
+function alertsConfigured(env = process.env) {
+  return Boolean(env.NTFY_TOPIC || env.RESEND_API_KEY && env.ALERT_EMAIL);
+}
+async function sendNotice(notice, fetchImpl = fetch, env = process.env) {
+  const results = [];
+  const timeout = () => AbortSignal.timeout(6e3);
+  const link = env.PUBLIC_URL ? `${env.PUBLIC_URL.replace(/\/$/, "")}/admin` : void 0;
+  if (env.NTFY_TOPIC) {
+    try {
+      const response = await fetchImpl("https://ntfy.sh", {
+        method: "POST",
+        signal: timeout(),
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ topic: env.NTFY_TOPIC, title: notice.title, message: notice.message, priority: 4, tags: ["moneybag"], ...link ? { click: link } : {} })
+      });
+      results.push(response.ok);
+    } catch (error) {
+      console.error("Phone alert failed:", error);
+      results.push(false);
+    }
+  }
+  if (env.RESEND_API_KEY && env.ALERT_EMAIL) {
+    try {
+      const response = await fetchImpl("https://api.resend.com/emails", {
+        method: "POST",
+        signal: timeout(),
+        headers: { "content-type": "application/json", authorization: `Bearer ${env.RESEND_API_KEY}` },
+        body: JSON.stringify({ from: "G. Anton Parfums <onboarding@resend.dev>", to: [env.ALERT_EMAIL], subject: notice.title, text: link ? `${notice.message}
+
+${link}` : notice.message })
+      });
+      results.push(response.ok);
+    } catch (error) {
+      console.error("Email alert failed:", error);
+      results.push(false);
+    }
+  }
+  return results.some(Boolean);
+}
+function shippingLines(shipping) {
+  const a = shipping?.address ?? {};
+  return [shipping?.name, a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+}
+async function orderNotice(row) {
+  const items = Array.isArray(row.items) ? row.items : [];
+  const lines = [];
+  for (const item of items) {
+    const variant = await storage.getProductVariant(item.variantId);
+    const product = variant ? await storage.getProduct(variant.productId) : void 0;
+    lines.push(`${item.quantity} x ${product?.name ?? "Item"}${variant ? ` (${variant.size})` : ""}`);
+  }
+  return {
+    title: `New order ${dollars(Number(row.amount_cents))}`,
+    message: [lines.join("\n"), `Ship to: ${shippingLines(row.shipping)}`, row.customer_email].filter(Boolean).join("\n")
+  };
+}
+function cycleNotice(row) {
+  const plan = memberPlan(row.plan);
+  const first = Number(row.cycle_number) === 1;
+  return {
+    title: `${first ? "New member" : "Membership payment"}: ${row.name} ${dollars(Number(row.amount_cents))}`,
+    message: [
+      `${plan?.name ?? row.plan} - ${row.period}`,
+      first ? `Ship to: ${shippingLines(row.shipping)}` : `They choose by ${new Date(row.choose_by).toLocaleDateString("en-US")}`,
+      row.choice ? choiceLabel(row.choice) : "",
+      row.email
+    ].filter(Boolean).join("\n")
+  };
+}
+async function sendPendingAlerts(opts = {}) {
+  const env = opts.env ?? process.env;
+  if (!alertsConfigured(env)) return 0;
+  let sent = 0;
+  try {
+    await ensureAlertsTable();
+    const orders = (await pool3.query(
+      `SELECT po.* FROM payment_orders po
+       WHERE po.created_at > now() - ($1 || ' days')::interval
+         AND NOT EXISTS (SELECT 1 FROM order_alerts a WHERE a.kind = 'order' AND a.ref = po.payment_intent_id)
+       ORDER BY po.created_at LIMIT 20`,
+      [String(RECENT_DAYS)]
+    )).rows;
+    const cycles = (await pool3.query(
+      `SELECT c.*, m.name, m.email, m.plan, m.shipping,
+              (SELECT COUNT(*) FROM member_cycles x WHERE x.member_id = c.member_id AND x.paid_at <= c.paid_at)::int AS cycle_number
+       FROM member_cycles c JOIN members m ON m.id = c.member_id
+       WHERE c.paid_at > now() - ($1 || ' days')::interval
+         AND NOT EXISTS (SELECT 1 FROM order_alerts a WHERE a.kind = 'cycle' AND a.ref = c.invoice_id)
+       ORDER BY c.paid_at LIMIT 20`,
+      [String(RECENT_DAYS)]
+    ).catch(() => ({ rows: [] }))).rows;
+    const queue = [
+      ...orders.map((row) => ({ kind: "order", ref: row.payment_intent_id, build: () => orderNotice(row) })),
+      ...cycles.map((row) => ({ kind: "cycle", ref: row.invoice_id, build: async () => cycleNotice(row) }))
+    ];
+    for (const entry of queue) {
+      const claim = await pool3.query(`INSERT INTO order_alerts (kind, ref) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING ref`, [entry.kind, entry.ref]);
+      if (claim.rowCount !== 1) continue;
+      let ok = false;
+      try {
+        ok = await sendNotice(await entry.build(), opts.fetchImpl, env);
+      } catch (error) {
+        console.error("Alert failed:", error);
+      }
+      if (ok) sent += 1;
+      else await pool3.query(`DELETE FROM order_alerts WHERE kind = $1 AND ref = $2`, [entry.kind, entry.ref]).catch(() => void 0);
+    }
+  } catch (error) {
+    console.error("Could not send alerts:", error);
+  }
+  return sent;
+}
+async function sendPendingAlertsQuickly() {
+  if (!alertsConfigured()) return;
+  await Promise.race([sendPendingAlerts(), new Promise((resolve) => setTimeout(resolve, 8e3))]);
+}
+
 // server/admin.ts
 var sha = (value) => createHash("sha256").update(value).digest();
 function checkAdminPassword(supplied, expected) {
@@ -1501,6 +1640,23 @@ function throttled(ip) {
   return entry.count >= 8;
 }
 function registerAdminRoutes(app2) {
+  app2.post("/api/admin/test-alert", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const ip = req.ip || "unknown";
+    if (throttled(ip)) return res.status(429).json({ message: "Too many attempts. Try again in a few minutes." });
+    const verdict = checkAdminPassword(req.get("x-admin-password"), process.env.ADMIN_PASSWORD);
+    if (verdict === "disabled") return res.status(503).json({ message: "The orders page is not set up yet. Add ADMIN_PASSWORD in Vercel." });
+    if (verdict === "wrong") {
+      const entry = failures.get(ip) ?? { count: 0, first: Date.now() };
+      entry.count += 1;
+      failures.set(ip, entry);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return res.status(401).json({ message: "Wrong password." });
+    }
+    if (!alertsConfigured()) return res.status(409).json({ message: "Alerts are not set up yet. Add NTFY_TOPIC in Vercel and redeploy." });
+    const ok = await sendNotice({ title: "Test alert", message: "If you can read this, order alerts are working." });
+    res.status(ok ? 200 : 502).json({ message: ok ? "Test alert sent. Check your phone." : "The alert could not be sent. Check the topic name." });
+  });
   app2.get("/api/admin/members", async (req, res) => {
     res.set("Cache-Control", "no-store");
     const ip = req.ip || "unknown";
@@ -1577,6 +1733,7 @@ function registerMembershipRoutes(app2) {
     if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(req.params.id)) return res.status(400).json({ message: "Invalid session." });
     try {
       const member = await upsertMemberFromSession(await getStripeClient(), req.params.id);
+      await sendPendingAlertsQuickly();
       res.json({ token: member.access_token, plan: member.plan });
     } catch (error) {
       fail(res, error);
@@ -1800,6 +1957,7 @@ async function registerRoutes(app2) {
       if (intent.status !== "succeeded")
         return res.status(409).json({ message: "Payment is not complete yet" });
       const order = await recordPaidOrder(intent);
+      await sendPendingAlertsQuickly();
       res.json({
         success: true,
         orderId: order.id,
@@ -1866,6 +2024,7 @@ function registerStripeWebhook(app2, { getSync, getClient } = { getSync: getStri
         await handlePaymentIntentNotification(await getClient(), event.type, event.data.object.id);
       }
       await handleMembershipEvent(await getClient(), event);
+      await sendPendingAlertsQuickly();
       res.json({ received: true });
     } catch (error) {
       console.error("Stripe webhook failed:", error);
@@ -1919,9 +2078,9 @@ app.use((req, res, next) => {
   });
   next();
 });
-var ready2;
+var ready3;
 function createApp() {
-  ready2 ??= (async () => {
+  ready3 ??= (async () => {
     if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
     await runMigrations({ databaseUrl: process.env.DATABASE_URL });
     const server = await registerRoutes(app);
@@ -1933,7 +2092,7 @@ function createApp() {
     if (process.env.VERCEL && process.env.PUBLIC_URL) await initializeStripeIntegration();
     return server;
   })();
-  return ready2;
+  return ready3;
 }
 
 // serverless/index.ts

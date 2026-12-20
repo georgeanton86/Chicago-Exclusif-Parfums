@@ -29,6 +29,7 @@ export default function Admin() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState("");
+  const [testMessage, setTestMessage] = useState("");
 
   useEffect(() => {
     const meta = document.createElement("meta");
@@ -68,6 +69,14 @@ export default function Admin() {
     try { sessionStorage.setItem(storageKey, input); } catch { /* ignore */ }
     setPassword(input); setInput("");
   };
+  const sendTest = async () => {
+    setTestMessage("Sending…");
+    try {
+      const response = await fetch("/api/admin/test-alert", { method: "POST", headers: { "x-admin-password": password } });
+      const body = await response.json().catch(() => ({}));
+      setTestMessage(body.message || (response.ok ? "Sent." : "Could not send."));
+    } catch { setTestMessage("Could not send."); }
+  };
   const copyAddress = async (order: Order) => {
     try { await navigator.clipboard.writeText(addressLines(order.shipping).join("\n")); setCopied(order.id); window.setTimeout(() => setCopied(""), 1500); } catch { /* ignore */ }
   };
@@ -91,9 +100,11 @@ export default function Admin() {
       <div><p className="eyebrow text-primary">G. Anton Parfums Chicago</p><h1 className="mt-2 font-serif text-5xl">Orders</h1></div>
       <div className="flex gap-3">
         <button type="button" className="house-button" onClick={() => void load(password)} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button>
+        <button type="button" className="house-link" onClick={() => void sendTest()}>Send test alert</button>
         <button type="button" className="house-link" onClick={() => { setPassword(""); setData(null); try { sessionStorage.removeItem(storageKey); } catch { /* ignore */ } }}>Sign out</button>
       </div>
     </div>
+    {testMessage && <p role="status" className="mt-4 text-sm text-primary">{testMessage}</p>}
     {error && <p role="alert" className="mt-6 text-sm text-[#edaaa0]">{error}</p>}
     {data && <>
       <div className="mt-10 grid gap-px bg-border sm:grid-cols-3">

@@ -879,6 +879,166 @@ async function recordPaidOrderLocked(client, intent) {
   return result.rows[0];
 }
 
+// server/alerts.ts
+import { Pool as Pool2 } from "pg";
+
+// shared/membership.ts
+var memberPlans = [
+  { id: "tin", name: "The Tin", priceCents: 4500, shippingCents: 799, seats: 50, picks: ["tin"], summary: "One 30 g hard cologne tin every month." },
+  { id: "spray", name: "The Spray", priceCents: 7500, shippingCents: 799, seats: 50, picks: ["spray"], summary: "One 30 mL spray every month." },
+  { id: "duo", name: "The Spray + Tin", priceCents: 11e3, shippingCents: 0, seats: 50, picks: ["spray", "tin"], summary: "One 30 mL spray and one 30 g tin every month. Free shipping." }
+];
+function memberPlan(id) {
+  return memberPlans.find((plan) => plan.id === id);
+}
+var dollars = (cents) => `$${(cents / 100).toFixed(2)}`;
+var memberLineup = {
+  tin: hardColognes.map((tin) => ({ slug: tin.slug, name: tin.name })),
+  spray: [
+    { slug: "draconis", name: "DRACONIS" },
+    { slug: "scorpio", name: "SCORPIO" },
+    { slug: "hercules", name: "HERCULES" }
+  ]
+};
+function choiceLabel(choice) {
+  if (!choice) return "";
+  return ["spray", "tin"].filter((pick) => choice[pick]).map((pick) => `${pick === "spray" ? "Spray" : "Tin"}: ${memberLineup[pick].find((o) => o.slug === choice[pick])?.name ?? choice[pick]}`).join(" \xB7 ");
+}
+
+// server/alerts.ts
+var pool2 = new Pool2({ connectionString: process.env.DATABASE_URL, max: 2 });
+var alertsDdl = `CREATE TABLE IF NOT EXISTS order_alerts (
+  kind text NOT NULL,
+  ref text NOT NULL,
+  sent_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (kind, ref)
+);`;
+var ready;
+function ensureAlertsTable() {
+  ready ??= pool2.query(alertsDdl).then(() => void 0, (error) => {
+    ready = void 0;
+    throw error;
+  });
+  return ready;
+}
+var RECENT_DAYS = 3;
+function alertsConfigured(env = process.env) {
+  return Boolean(env.NTFY_TOPIC || env.RESEND_API_KEY && env.ALERT_EMAIL);
+}
+async function sendNotice(notice, fetchImpl = fetch, env = process.env) {
+  const results = [];
+  const timeout = () => AbortSignal.timeout(6e3);
+  const link = env.PUBLIC_URL ? `${env.PUBLIC_URL.replace(/\/$/, "")}/admin` : void 0;
+  if (env.NTFY_TOPIC) {
+    try {
+      const response = await fetchImpl("https://ntfy.sh", {
+        method: "POST",
+        signal: timeout(),
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ topic: env.NTFY_TOPIC, title: notice.title, message: notice.message, priority: 4, tags: ["moneybag"], ...link ? { click: link } : {} })
+      });
+      results.push(response.ok);
+    } catch (error) {
+      console.error("Phone alert failed:", error);
+      results.push(false);
+    }
+  }
+  if (env.RESEND_API_KEY && env.ALERT_EMAIL) {
+    try {
+      const response = await fetchImpl("https://api.resend.com/emails", {
+        method: "POST",
+        signal: timeout(),
+        headers: { "content-type": "application/json", authorization: `Bearer ${env.RESEND_API_KEY}` },
+        body: JSON.stringify({ from: "G. Anton Parfums <onboarding@resend.dev>", to: [env.ALERT_EMAIL], subject: notice.title, text: link ? `${notice.message}
+
+${link}` : notice.message })
+      });
+      results.push(response.ok);
+    } catch (error) {
+      console.error("Email alert failed:", error);
+      results.push(false);
+    }
+  }
+  return results.some(Boolean);
+}
+function shippingLines(shipping) {
+  const a = shipping?.address ?? {};
+  return [shipping?.name, a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+}
+async function orderNotice(row) {
+  const items = Array.isArray(row.items) ? row.items : [];
+  const lines = [];
+  for (const item of items) {
+    const variant = await storage.getProductVariant(item.variantId);
+    const product = variant ? await storage.getProduct(variant.productId) : void 0;
+    lines.push(`${item.quantity} x ${product?.name ?? "Item"}${variant ? ` (${variant.size})` : ""}`);
+  }
+  return {
+    title: `New order ${dollars(Number(row.amount_cents))}`,
+    message: [lines.join("\n"), `Ship to: ${shippingLines(row.shipping)}`, row.customer_email].filter(Boolean).join("\n")
+  };
+}
+function cycleNotice(row) {
+  const plan = memberPlan(row.plan);
+  const first = Number(row.cycle_number) === 1;
+  return {
+    title: `${first ? "New member" : "Membership payment"}: ${row.name} ${dollars(Number(row.amount_cents))}`,
+    message: [
+      `${plan?.name ?? row.plan} - ${row.period}`,
+      first ? `Ship to: ${shippingLines(row.shipping)}` : `They choose by ${new Date(row.choose_by).toLocaleDateString("en-US")}`,
+      row.choice ? choiceLabel(row.choice) : "",
+      row.email
+    ].filter(Boolean).join("\n")
+  };
+}
+async function sendPendingAlerts(opts = {}) {
+  const env = opts.env ?? process.env;
+  if (!alertsConfigured(env)) return 0;
+  let sent = 0;
+  try {
+    await ensureAlertsTable();
+    const orders = (await pool2.query(
+      `SELECT po.* FROM payment_orders po
+       WHERE po.created_at > now() - ($1 || ' days')::interval
+         AND NOT EXISTS (SELECT 1 FROM order_alerts a WHERE a.kind = 'order' AND a.ref = po.payment_intent_id)
+       ORDER BY po.created_at LIMIT 20`,
+      [String(RECENT_DAYS)]
+    )).rows;
+    const cycles = (await pool2.query(
+      `SELECT c.*, m.name, m.email, m.plan, m.shipping,
+              (SELECT COUNT(*) FROM member_cycles x WHERE x.member_id = c.member_id AND x.paid_at <= c.paid_at)::int AS cycle_number
+       FROM member_cycles c JOIN members m ON m.id = c.member_id
+       WHERE c.paid_at > now() - ($1 || ' days')::interval
+         AND NOT EXISTS (SELECT 1 FROM order_alerts a WHERE a.kind = 'cycle' AND a.ref = c.invoice_id)
+       ORDER BY c.paid_at LIMIT 20`,
+      [String(RECENT_DAYS)]
+    ).catch(() => ({ rows: [] }))).rows;
+    const queue = [
+      ...orders.map((row) => ({ kind: "order", ref: row.payment_intent_id, build: () => orderNotice(row) })),
+      ...cycles.map((row) => ({ kind: "cycle", ref: row.invoice_id, build: async () => cycleNotice(row) }))
+    ];
+    for (const entry of queue) {
+      const claim = await pool2.query(`INSERT INTO order_alerts (kind, ref) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING ref`, [entry.kind, entry.ref]);
+      if (claim.rowCount !== 1) continue;
+      let ok = false;
+      try {
+        ok = await sendNotice(await entry.build(), opts.fetchImpl, env);
+      } catch (error) {
+        console.error("Alert failed:", error);
+      }
+      if (ok) sent += 1;
+      else await pool2.query(`DELETE FROM order_alerts WHERE kind = $1 AND ref = $2`, [entry.kind, entry.ref]).catch(() => void 0);
+    }
+  } catch (error) {
+    console.error("Could not send alerts:", error);
+  }
+  return sent;
+}
+async function sendPendingAlertsQuickly() {
+  if (!alertsConfigured()) return;
+  await Promise.race([sendPendingAlerts(), new Promise((resolve) => setTimeout(resolve, 8e3))]);
+}
+
 // serverless/reconcile.ts
 async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -887,6 +1047,7 @@ async function handler(req, res) {
     return res.end("Unauthorized");
   }
   await reconcileExpiredReservations(await getStripeClient());
+  await sendPendingAlertsQuickly();
   res.setHeader("content-type", "application/json");
   res.end(JSON.stringify({ ok: true }));
 }

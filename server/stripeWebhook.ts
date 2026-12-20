@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { getStripeClient, getStripeSync } from "./stripeClient";
 import { handlePaymentIntentNotification } from "./payments";
 import { handleMembershipEvent } from "./members";
+import { sendPendingAlertsQuickly } from "./alerts";
 
 type WebhookDependencies = {
   getSync: () => Promise<{ processWebhook(payload: Buffer | string, signature: string | undefined): Promise<void> }>;
@@ -28,6 +29,7 @@ export function registerStripeWebhook(
         await handlePaymentIntentNotification(await getClient(), event.type, event.data.object.id);
       }
       await handleMembershipEvent(await getClient(), event);
+      await sendPendingAlertsQuickly();
       res.json({ received: true });
     } catch (error) {
       console.error("Stripe webhook failed:", error);

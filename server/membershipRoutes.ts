@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { getStripeClient } from "./stripeClient";
+import { sendPendingAlertsQuickly } from "./alerts";
 import {
   MembershipError, billingPortalUrl, chooseForCurrentCycle, createMembershipCheckout, memberByToken,
   memberView, membershipOpen, planAvailability, upsertMemberFromSession,
@@ -36,6 +37,7 @@ export function registerMembershipRoutes(app: Express) {
     if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(req.params.id)) return res.status(400).json({ message: "Invalid session." });
     try {
       const member = await upsertMemberFromSession(await getStripeClient(), req.params.id);
+      await sendPendingAlertsQuickly();
       res.json({ token: member.access_token, plan: member.plan });
     } catch (error) { fail(res, error); }
   });

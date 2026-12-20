@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { createHash, timingSafeEqual } from "crypto";
 import { listPaidOrders } from "./payments";
 import { listMembersForAdmin } from "./members";
+import { alertsConfigured, sendNotice } from "./alerts";
 import { storage } from "./storage";
 import { quantumSet, quantumSlugs, quantumStockMl, rvltnOffers } from "@shared/rvltn";
 
@@ -83,6 +84,23 @@ function throttled(ip: string): boolean {
 }
 
 export function registerAdminRoutes(app: Express) {
+  app.post("/api/admin/test-alert", async (req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    const ip = req.ip || "unknown";
+    if (throttled(ip)) return res.status(429).json({ message: "Too many attempts. Try again in a few minutes." });
+    const verdict = checkAdminPassword(req.get("x-admin-password"), process.env.ADMIN_PASSWORD);
+    if (verdict === "disabled") return res.status(503).json({ message: "The orders page is not set up yet. Add ADMIN_PASSWORD in Vercel." });
+    if (verdict === "wrong") {
+      const entry = failures.get(ip) ?? { count: 0, first: Date.now() };
+      entry.count += 1; failures.set(ip, entry);
+      await new Promise(resolve => setTimeout(resolve, 600));
+      return res.status(401).json({ message: "Wrong password." });
+    }
+    if (!alertsConfigured()) return res.status(409).json({ message: "Alerts are not set up yet. Add NTFY_TOPIC in Vercel and redeploy." });
+    const ok = await sendNotice({ title: "Test alert", message: "If you can read this, order alerts are working." });
+    res.status(ok ? 200 : 502).json({ message: ok ? "Test alert sent. Check your phone." : "The alert could not be sent. Check the topic name." });
+  });
+
   app.get("/api/admin/members", async (req: Request, res: Response) => {
     res.set("Cache-Control", "no-store");
     const ip = req.ip || "unknown";
