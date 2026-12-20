@@ -69,10 +69,10 @@ export const quantumSet = {
 
 /**
  * Hard colognes (solid parfum tins), sold as a pre-sale: paid in full now, no confirmed ship date.
- * PRICES BELOW ARE PLACEHOLDERS until the owner confirms them.
+ * Sizes are in grams. Owner delegated pricing: 10 g $30, 30 g $60, five 30 g tins for $200.
  */
 export const hardCologneSizes = [10, 30] as const;          // grams
-export const hardColognePrices = ["20.00", "50.00"] as const;  // placeholder
+export const hardColognePrices = ["30.00", "60.00"] as const;
 export const hardColognes = [
   ["wild-swim", "WILD SWIM", "wild-swim.jpg", "Hard cologne. Solid parfum. Wild vetiver.", "Wild vetiver"],
   ["moon-tea", "MOON TEA", "moon-tea.jpg", "Hard cologne. Solid parfum.", ""],
@@ -83,7 +83,7 @@ export const hardColognes = [
   slug, name, description, notes, imageUrl: `/assets/hard-cologne/${file}`,
   productId: `84ac0000-0000-4000-8000-00000000${"0b" + String(index + 1).padStart(2, "0")}`,
 }));
-/** Five tins, one of each (30 g), sold together at a set price. Placeholder size until confirmed. */
+/** Five tins, one of each (30 g), sold together at a set price. */
 export const hardCologneSet = {
   slug: "hard-cologne-set",
   productId: "84ac0000-0000-4000-8000-000000000b99",

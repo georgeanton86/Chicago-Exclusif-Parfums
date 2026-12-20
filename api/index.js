@@ -240,7 +240,7 @@ var quantumSet = {
   description: "One 50 mL bottle of each: Proton, Neutron, Electron, Dark Matter and Green Monster 2.0."
 };
 var hardCologneSizes = [10, 30];
-var hardColognePrices = ["20.00", "50.00"];
+var hardColognePrices = ["30.00", "60.00"];
 var hardColognes = [
   ["wild-swim", "WILD SWIM", "wild-swim.jpg", "Hard cologne. Solid parfum. Wild vetiver.", "Wild vetiver"],
   ["moon-tea", "MOON TEA", "moon-tea.jpg", "Hard cologne. Solid parfum.", ""],

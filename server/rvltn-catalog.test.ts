@@ -231,3 +231,12 @@ test("hard colognes are an open pre-sale: two sizes each, a $200 five-tin set, n
   const proton = rvltnVariants.find(v => v.sku === "RVLTN-PROTON-5ML")!;
   assert.equal(availableVariant(proton, new Map([[hardColognes[0] && rvltnVariants.find(v => v.productId === hardColognes[0].productId)!.id, 3]])).remainingInventory, 0 + availableVariant(proton, new Map()).remainingInventory);
 });
+
+test("hard cologne prices: 10 g $30, 30 g $60, set $200; shipping is free over $50 and $7.99 below", async () => {
+  const tin = rvltnVariants.filter(v => v.productId === hardColognes[0].productId);
+  assert.deepEqual(tin.map(v => v.price), ["30.00", "60.00"]);
+  assert.equal(await priceCart([{ variantId: tin[0].id, quantity: 1 }], undefined, new Map()), 3000 + 899);
+  assert.equal(await priceCart([{ variantId: tin[1].id, quantity: 1 }], undefined, new Map()), 6000);
+  assert.equal(await priceCart([{ variantId: tin[0].id, quantity: 1 }], "10OFFNOW", new Map()), 2700 + 899);
+  assert.equal(await priceCart([{ variantId: tin[1].id, quantity: 1 }], "25ORION", new Map()), 4500);
+});
