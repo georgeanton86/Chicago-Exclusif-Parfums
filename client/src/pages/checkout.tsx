@@ -324,7 +324,7 @@ export default function Checkout() {
   if (!checkoutData) {
     return (
       <div className="min-h-[100dvh] bg-background">
-        <Header />
+        <Header bar={false} />
         <div className="min-h-[60dvh] flex items-center justify-center">
           <div className="h-6 w-48 animate-pulse bg-muted" aria-label="Loading checkout" role="status" />
         </div>
@@ -335,8 +335,8 @@ export default function Checkout() {
 
   return (
     <div className="min-h-[100dvh] bg-background">
-      <Header />
-      <div className="pt-24">
+      <Header bar={false} />
+      <div className="pt-28">
         <CheckoutForm checkoutData={checkoutData} />
       </div>
       <Footer />

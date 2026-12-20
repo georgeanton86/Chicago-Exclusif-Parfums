@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Cinzel:wght@400;500;600&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -51,6 +51,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 100px; }
 .store-hero { background: var(--store-hero); }
 .store-panel { background: var(--store-panel); }
 .house-wrap { max-width: 1440px; margin: 0 auto; padding-inline: clamp(20px, 4.5vw, 72px); }
+.logo-type { font-family: 'Cinzel', 'Instrument Serif', serif; font-weight: 500; text-transform: uppercase; }
 .eyebrow { font-family: var(--font-mono); font-size: 10px; line-height: 1.7; text-transform: uppercase; letter-spacing: .18em; }
 .house-link { display: inline-flex; align-items: center; gap: 18px; border-bottom: 1px solid currentColor; padding: 12px 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .13em; }
 .house-link:hover { color: var(--primary); }

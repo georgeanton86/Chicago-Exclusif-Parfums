@@ -2,29 +2,31 @@ import { Link } from "wouter";
 import { useState } from "react";
 import { Menu, X, ShoppingBag } from "lucide-react";
 import { useShoppingCart } from "@/hooks/use-shopping-cart";
+import { nextDropLabel } from "@shared/rvltn";
 import Bag from "@/components/shopping-bag";
+import Logo from "@/components/logo";
 
-interface HeaderProps { cartCount?: number; onCartClick?: () => void; }
-export default function Header({ cartCount, onCartClick }: HeaderProps = {}) {
+interface HeaderProps { cartCount?: number; onCartClick?: () => void; bar?: boolean; }
+export default function Header({ cartCount, onCartClick, bar = true }: HeaderProps = {}) {
   const [open, setOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const cart = useShoppingCart();
   const count = cartCount ?? cart.count;
   const showBag = onCartClick ?? (() => setBagOpen(true));
   return <><header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/95 backdrop-blur-md">
-    <div className="house-wrap flex h-20 items-center justify-between gap-5">
-      <Link href="/" aria-label="G. Anton Parfums Chicago home" className="flex items-center gap-3"><img src="/logo-ga.png" alt="" aria-hidden="true" className="h-10 w-10 sm:h-11 sm:w-11" /><span className="flex flex-col leading-none"><span className="font-serif text-xl uppercase tracking-[.14em] sm:text-2xl">G. Anton</span><span className="eyebrow mt-1 !text-[9px] tracking-[.5em]">Parfums · Chicago</span></span></Link>
-      <nav aria-label="Main navigation" className="hidden items-center gap-8 md:flex">
+    {bar && <div className="border-b border-border bg-[#0b0b0a]"><p className="house-wrap flex h-8 items-center justify-center text-center eyebrow !text-[8px] text-primary sm:!text-[10px]"><span className="sm:hidden">The Constellation Series · Jan 1 · Code 25ORION</span><span className="hidden sm:inline">The Constellation Series drops {nextDropLabel} <span className="mx-2 opacity-50">·</span> Code 25ORION for 25% off</span></p></div>}
+    <div className="house-wrap grid h-20 grid-cols-[1fr_auto_1fr] items-center gap-3 sm:h-24">
+      <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
         <Link href="/shop" className="eyebrow hover:text-primary">The collection</Link>
         <a href="/#about" className="eyebrow hover:text-primary">The house</a>
         <Link href="/faq" className="eyebrow hover:text-primary">Questions</Link>
-        <button onClick={showBag} className="flex items-center gap-2 text-xs" aria-label={`Open bag, ${count} items`}><ShoppingBag size={16} /> Bag ({count})</button>
       </nav>
-      <button onClick={() => setOpen(!open)} className="p-2 md:hidden" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open}>{open ? <X size={22} /> : <Menu size={22} />}</button>
+      <button onClick={() => setOpen(!open)} className="justify-self-start p-2 md:hidden" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open}>{open ? <X size={22} /> : <Menu size={22} />}</button>
+      <Logo />
+      <button onClick={showBag} className="flex items-center gap-2 justify-self-end p-2 text-xs" aria-label={`Open bag, ${count} items`}><ShoppingBag size={18} /><span className="hidden sm:inline">Bag</span> ({count})</button>
     </div>
     {open && <nav aria-label="Mobile navigation" className="house-wrap flex flex-col gap-6 border-t border-border py-7 md:hidden">
       <Link href="/shop" onClick={() => setOpen(false)} className="eyebrow">The collection</Link><a href="/#about" onClick={() => setOpen(false)} className="eyebrow">The house</a><Link href="/faq" onClick={() => setOpen(false)} className="eyebrow">Questions</Link><Link href="/policy" onClick={() => setOpen(false)} className="eyebrow">Policies</Link>
-      <button onClick={() => { setOpen(false); showBag(); }} className="eyebrow text-left">Bag ({count})</button>
     </nav>}
   </header><Bag open={bagOpen} onOpenChange={setBagOpen} /></>;
 }

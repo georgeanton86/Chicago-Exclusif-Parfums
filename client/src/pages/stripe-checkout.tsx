@@ -393,7 +393,7 @@ export default function StripeCheckout() {
   if (showSuccess && orderData) {
     return (
       <div className="min-h-[100dvh] bg-background">
-        <Header />
+        <Header bar={false} />
         <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
           <Card className="border border-border">
             <CardHeader className="text-center">
@@ -435,7 +435,7 @@ export default function StripeCheckout() {
   }
 
   if (isLoadingCart && (stockError || productsError)) {
-    return <div className="min-h-[100dvh] bg-background"><Header /><main className="mx-auto max-w-2xl px-4 py-32">
+    return <div className="min-h-[100dvh] bg-background"><Header bar={false} /><main className="mx-auto max-w-2xl px-4 py-32">
       <p role="alert">Could not check stock. Your checkout details are unchanged.</p>
       <Button className="mt-4" onClick={() => { void refetchStock(); void refetchProducts(); }}>Retry catalog and stock check</Button>
     </main><Footer /></div>;
@@ -444,7 +444,7 @@ export default function StripeCheckout() {
   if (isLoadingCart || new URLSearchParams(window.location.search).has("payment_intent") && !error && !showSuccess) {
     return (
       <div className="min-h-[100dvh] bg-background">
-        <Header />
+        <Header bar={false} />
         <div className="h-[60vh] flex items-center justify-center">
           <div className="text-center">
             <div className="mx-auto mb-5 h-4 w-48 animate-pulse bg-muted" />
@@ -458,7 +458,7 @@ export default function StripeCheckout() {
 
   return (
     <div className="min-h-[100dvh] bg-background">
-      <Header />
+      <Header bar={false} />
       <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
         <Card>
           <CardHeader>
