@@ -252,6 +252,32 @@ var quantumSet = {
   imageUrl: "/assets/quantum/lineup.jpg",
   description: "One 50 mL bottle of each: Proton, Neutron, Electron, Dark Matter and Green Monster 2.0."
 };
+var hardCologneSizes = [10, 30];
+var hardColognePrices = ["20.00", "50.00"];
+var hardColognes = [
+  ["wild-swim", "WILD SWIM", "wild-swim.jpg", "Hard cologne. Solid parfum. Wild vetiver.", "Wild vetiver"],
+  ["moon-tea", "MOON TEA", "moon-tea.jpg", "Hard cologne. Solid parfum.", ""],
+  ["azure-talisman", "AZURE TALISMAN", "azure-talisman.jpg", "Solid parfum. Wild vetiver, imagination. Bold, fresh, sophisticated.", "Wild vetiver \xB7 Imagination"],
+  ["blue-symphony", "BLUE SYMPHONY", "blue-symphony.jpg", "Hard cologne. Solid parfum.", ""],
+  ["green-monster-tin", "GREEN MONSTER HARD COLOGNE", "green-monster.jpg", "Green Monster as a hard cologne.", ""]
+].map(([slug, name, file, description, notes], index) => ({
+  slug,
+  name,
+  description,
+  notes,
+  imageUrl: `/assets/hard-cologne/${file}`,
+  productId: `84ac0000-0000-4000-8000-00000000${"0b" + String(index + 1).padStart(2, "0")}`
+}));
+var hardCologneSet = {
+  slug: "hard-cologne-set",
+  productId: "84ac0000-0000-4000-8000-000000000b99",
+  variantId: "84ac0000-0000-4000-8000-000000000c99",
+  sku: "GA-HARD-COLOGNE-SET",
+  name: "HARD COLOGNE COLLECTION \u2014 5 TINS",
+  price: "200.00",
+  imageUrl: "/assets/hard-cologne/wild-swim.jpg",
+  description: "One 30 g tin each of Wild Swim, Moon Tea, Azure Talisman, Blue Symphony and Green Monster. Five for $200."
+};
 var rvltnVariants = [
   ...rvltnOffers.flatMap((offer, index) => rvltnSizes.map((size, slot) => ({
     id: `84ac0000-0000-4000-8000-${String((index + 1) * 100 + slot + 1).padStart(12, "0")}`,
@@ -275,6 +301,31 @@ var rvltnVariants = [
     price: quantumSet.price,
     totalInventory: 1,
     remainingInventory: 1,
+    soldCount: 0,
+    isActive: true
+  },
+  // Hard colognes and their five-tin set are a pre-sale: an order limit, not a claim of physical stock.
+  ...hardColognes.flatMap((tin) => hardCologneSizes.map((grams, slot) => ({
+    id: `84ac0000-0000-4000-8000-00000000${"0c" + String(hardColognes.indexOf(tin) + 1) + String(slot + 1)}`,
+    productId: tin.productId,
+    sku: `GA-${tin.slug.toUpperCase()}-${grams}G`,
+    size: `${grams} g`,
+    concentration: "Hard cologne",
+    price: hardColognePrices[slot],
+    totalInventory: 0,
+    remainingInventory: 100,
+    soldCount: 0,
+    isActive: true
+  }))),
+  {
+    id: hardCologneSet.variantId,
+    productId: hardCologneSet.productId,
+    sku: hardCologneSet.sku,
+    size: "Set of 5",
+    concentration: "5 \xD7 30 g hard cologne",
+    price: hardCologneSet.price,
+    totalInventory: 0,
+    remainingInventory: 100,
     soldCount: 0,
     isActive: true
   }
@@ -363,6 +414,24 @@ var MemStorage = class {
       releaseDate: /* @__PURE__ */ new Date(),
       createdAt: /* @__PURE__ */ new Date()
     });
+    for (const tin of [...hardColognes.map((t) => ({ ...t, name: t.name })), { ...hardCologneSet, notes: "" }]) {
+      this.products.set(tin.productId, {
+        id: tin.productId,
+        name: tin.name,
+        description: tin.description,
+        notes: "Pre-sale \u2014 full payment; no confirmed shipping date",
+        topNotes: tin.notes,
+        middleNotes: "",
+        baseNotes: "",
+        imageUrl: tin.imageUrl,
+        type: "Hard cologne",
+        bibleVerse: "",
+        verseReference: "",
+        isActive: true,
+        releaseDate: /* @__PURE__ */ new Date(),
+        createdAt: /* @__PURE__ */ new Date()
+      });
+    }
     for (const variant of rvltnVariants)
       this.productVariants.set(variant.id, { ...variant, createdAt: /* @__PURE__ */ new Date() });
     const fragrances = [

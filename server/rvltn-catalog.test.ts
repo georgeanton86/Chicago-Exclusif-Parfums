@@ -6,7 +6,7 @@ import type Stripe from "stripe";
 import express from "express";
 import { registerRoutes } from "./routes";
 import { existsSync } from "node:fs";
-import { rvltnOffers, rvltnVariants, availableVariant, prexSize, isPreorderVariant, preorderTermsVersion, quantumStockMl, poolRemainingMl, soldOutSlugs, quantumSet } from "../shared/rvltn";
+import { rvltnOffers, rvltnVariants, availableVariant, prexSize, isPreorderVariant, preorderTermsVersion, quantumStockMl, poolRemainingMl, soldOutSlugs, quantumSet, hardColognes, hardCologneSet, hardCologneSizes, isHardColognePreorder } from "../shared/rvltn";
 
 // The pooled-stock and backorder tests below exercise the mechanics, so they run with the sold-out switch open.
 // A separate test at the end checks the real default (earlier releases closed).
@@ -204,4 +204,30 @@ test("the $400 complete set uses 50 mL of every Quantum fragrance and cannot ove
   assert.equal(canAddCartLines([{ variantId: proton.id, quantity: 1 }], [{ variantId: set.id, quantity: 1 }], bothFresh), false);
   assert.equal(canAddCartLines([], [{ variantId: set.id, quantity: 1 }], bothFresh), true);
   assert.deepEqual(reconcileCart([{ variantId: proton.id, quantity: 1 }, { variantId: set.id, quantity: 1 }], bothFresh).map(l => l.variantId), [proton.id]);
+});
+
+test("hard colognes are an open pre-sale: two sizes each, a $200 five-tin set, no brand names, never sold out", async () => {
+  assert.equal(hardColognes.length, 5);
+  assert.equal(hardCologneSet.price, "200.00");
+  const text = JSON.stringify([hardColognes, hardCologneSet]).toLowerCase();
+  for (const banned of ["vuitton", "afternoon swim", "moon tale", "rain tea", "blue talisman", "symphony®"]) assert.ok(!text.includes(banned), banned);
+  for (const slug of hardColognes.map(t => t.slug).concat(hardCologneSet.slug)) assert.ok(!closedSlugs.has(slug), `${slug} must not be in the sold-out list`);
+  for (const tin of hardColognes) {
+    assert.ok(existsSync(`attached_assets/${tin.imageUrl.replace("/assets/", "")}`), tin.imageUrl);
+    const variants = rvltnVariants.filter(v => v.productId === tin.productId);
+    assert.deepEqual(variants.map(v => v.size), hardCologneSizes.map(g => `${g} g`));
+    for (const variant of variants) {
+      assert.equal(isPreorderVariant(variant.id), true);
+      const view = availableVariant(variant, new Map());
+      assert.equal(view.remainingInventory > 0, true);
+      assert.equal(view.isPreorder, true);
+      assert.equal(await priceCart([{ variantId: variant.id, quantity: 1 }], undefined, new Map()) > 0, true);
+    }
+  }
+  assert.equal(isHardColognePreorder(hardCologneSet.variantId), true);
+  assert.equal(await priceCart([{ variantId: hardCologneSet.variantId, quantity: 1 }], undefined, new Map()), 20000); // free shipping over $50
+  assert.equal(await priceCart([{ variantId: hardCologneSet.variantId, quantity: 1 }], "25ORION", new Map()), 15000);
+  // Tins do not touch any fragrance pool, so a tin and a decant never block each other.
+  const proton = rvltnVariants.find(v => v.sku === "RVLTN-PROTON-5ML")!;
+  assert.equal(availableVariant(proton, new Map([[hardColognes[0] && rvltnVariants.find(v => v.productId === hardColognes[0].productId)!.id, 3]])).remainingInventory, 0 + availableVariant(proton, new Map()).remainingInventory);
 });

@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { chicagoOffers } from "@shared/chicago";
 import { dreamerOffers, dreamerVariants } from "@shared/dreamer";
 import { tdgOffers, tdgVariants } from "@shared/tdg";
-import { quantumSet, rvltnOffers, rvltnVariants } from "@shared/rvltn";
+import { hardColognes, hardCologneSet, quantumSet, rvltnOffers, rvltnVariants } from "@shared/rvltn";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -60,6 +60,14 @@ export class MemStorage implements IStorage {
       imageUrl: quantumSet.imageUrl, type: "Complete set", bibleVerse: "", verseReference: "",
       isActive: true, releaseDate: new Date(), createdAt: new Date(),
     });
+    for (const tin of [...hardColognes.map(t => ({ ...t, name: t.name })), { ...hardCologneSet, notes: "" }]) {
+      this.products.set(tin.productId, {
+        id: tin.productId, name: tin.name, description: tin.description,
+        notes: "Pre-sale — full payment; no confirmed shipping date", topNotes: tin.notes, middleNotes: "", baseNotes: "",
+        imageUrl: tin.imageUrl, type: "Hard cologne", bibleVerse: "", verseReference: "",
+        isActive: true, releaseDate: new Date(), createdAt: new Date(),
+      });
+    }
     for (const variant of rvltnVariants)
       this.productVariants.set(variant.id, { ...variant, createdAt: new Date() });
     // THE SEVEN SEALS COLLECTION - All 8 fragrances available now

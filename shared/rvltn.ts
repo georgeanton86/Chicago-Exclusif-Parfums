@@ -67,6 +67,34 @@ export const quantumSet = {
   description: "One 50 mL bottle of each: Proton, Neutron, Electron, Dark Matter and Green Monster 2.0.",
 };
 
+/**
+ * Hard colognes (solid parfum tins), sold as a pre-sale: paid in full now, no confirmed ship date.
+ * PRICES BELOW ARE PLACEHOLDERS until the owner confirms them.
+ */
+export const hardCologneSizes = [10, 30] as const;          // grams
+export const hardColognePrices = ["20.00", "50.00"] as const;  // placeholder
+export const hardColognes = [
+  ["wild-swim", "WILD SWIM", "wild-swim.jpg", "Hard cologne. Solid parfum. Wild vetiver.", "Wild vetiver"],
+  ["moon-tea", "MOON TEA", "moon-tea.jpg", "Hard cologne. Solid parfum.", ""],
+  ["azure-talisman", "AZURE TALISMAN", "azure-talisman.jpg", "Solid parfum. Wild vetiver, imagination. Bold, fresh, sophisticated.", "Wild vetiver · Imagination"],
+  ["blue-symphony", "BLUE SYMPHONY", "blue-symphony.jpg", "Hard cologne. Solid parfum.", ""],
+  ["green-monster-tin", "GREEN MONSTER HARD COLOGNE", "green-monster.jpg", "Green Monster as a hard cologne.", ""],
+].map(([slug, name, file, description, notes], index) => ({
+  slug, name, description, notes, imageUrl: `/assets/hard-cologne/${file}`,
+  productId: `84ac0000-0000-4000-8000-00000000${"0b" + String(index + 1).padStart(2, "0")}`,
+}));
+/** Five tins, one of each (30 g), sold together at a set price. Placeholder size until confirmed. */
+export const hardCologneSet = {
+  slug: "hard-cologne-set",
+  productId: "84ac0000-0000-4000-8000-000000000b99",
+  variantId: "84ac0000-0000-4000-8000-000000000c99",
+  sku: "GA-HARD-COLOGNE-SET",
+  name: "HARD COLOGNE COLLECTION — 5 TINS",
+  price: "200.00",
+  imageUrl: "/assets/hard-cologne/wild-swim.jpg",
+  description: "One 30 g tin each of Wild Swim, Moon Tea, Azure Talisman, Blue Symphony and Green Monster. Five for $200.",
+};
+
 /** Earlier releases that have sold out. Their stock logic stays in place; this switch closes them to purchase. */
 export const soldOutSlugs = new Set<string>(["sleep-paralysis", "green-monster", "duality", "prex2026", "green-monster-2", "electron", "neutron", "proton", "dark-matter", "quantum-set"]);
 
@@ -85,14 +113,29 @@ export const rvltnVariants = [
     size: "Complete set", concentration: "5 × 50 mL", price: quantumSet.price,
     totalInventory: 1, remainingInventory: 1, soldCount: 0, isActive: true,
   },
+  // Hard colognes and their five-tin set are a pre-sale: an order limit, not a claim of physical stock.
+  ...hardColognes.flatMap(tin => hardCologneSizes.map((grams, slot) => ({
+    id: `84ac0000-0000-4000-8000-00000000${"0c" + String(hardColognes.indexOf(tin) + 1) + String(slot + 1)}`,
+    productId: tin.productId, sku: `GA-${tin.slug.toUpperCase()}-${grams}G`,
+    size: `${grams} g`, concentration: "Hard cologne", price: hardColognePrices[slot],
+    totalInventory: 0, remainingInventory: 100, soldCount: 0, isActive: true,
+  }))),
+  {
+    id: hardCologneSet.variantId, productId: hardCologneSet.productId, sku: hardCologneSet.sku,
+    size: "Set of 5", concentration: "5 × 30 g hard cologne", price: hardCologneSet.price,
+    totalInventory: 0, remainingInventory: 100, soldCount: 0, isActive: true,
+  },
 ];
 export function rvltnVariant(id: string) { return rvltnVariants.find(v => v.id === id); }
 function offerOf(id: string) {
   const variant = rvltnVariant(id);
   return variant ? rvltnOffers.find(o => o.productId === variant.productId) : undefined;
 }
+export function isHardColognePreorder(id: string) {
+  return id === hardCologneSet.variantId || hardColognes.some(tin => rvltnVariant(id)?.productId === tin.productId);
+}
 export function isPreorderVariant(id: string) {
-  return offerOf(id)?.status === "backorder";
+  return offerOf(id)?.status === "backorder" || isHardColognePreorder(id);
 }
 export function isSoldOutVariant(id: string) {
   if (id === quantumSet.variantId) return soldOutSlugs.has(quantumSet.slug);

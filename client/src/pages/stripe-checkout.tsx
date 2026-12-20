@@ -17,7 +17,7 @@ import type { Product, ProductVariant } from "@shared/schema";
 import { chicagoSetDiscountCents, countChicagoSets, isChicagoVariant } from "@shared/chicago";
 import { cartMatchesInventory, inventoryLimit, reconcileCart } from "@shared/cart-inventory";
 import { fetchCheckoutInventory } from "@/lib/checkout-inventory";
-import { isPreorderVariant, preorderTerms, preorderTermsVersion } from "@shared/rvltn";
+import { isHardColognePreorder, isPreorderVariant, preorderTerms, preorderTermsVersion } from "@shared/rvltn";
 import { cartPricing, parsePromoCodes } from "@shared/promotions";
 
 interface CartItem {
@@ -474,7 +474,7 @@ export default function StripeCheckout() {
                 <div className="space-y-2 pb-4 border-b">
                   <h3 className="font-semibold">Order summary</h3>
                   {cartItems.map(item => <div key={item.variant.id} className="flex justify-between text-sm">
-                     <span>{item.product.name} ({item.variant.size} {item.variant.concentration}) × {item.quantity}<span className="block text-xs text-primary">{isPreorderVariant(item.variant.id) ? "Backorder · paid waitlist · no confirmed shipping date" : "Available-stock item · subject to final availability check"}</span></span>
+                     <span>{item.product.name} ({item.variant.size} {item.variant.concentration}) × {item.quantity}<span className="block text-xs text-primary">{isPreorderVariant(item.variant.id) ? (isHardColognePreorder(item.variant.id) ? "Pre-sale · paid in full · no confirmed shipping date" : "Backorder · paid waitlist · no confirmed shipping date") : "Available-stock item · subject to final availability check"}</span></span>
                     <span>${(Number(item.variant.price) * item.quantity).toFixed(2)}</span>
                   </div>)}
                   {stockChanged && <div role="alert" className="space-y-2 text-sm text-[#edaaa0]">
