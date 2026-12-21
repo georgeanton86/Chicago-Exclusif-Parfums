@@ -104,14 +104,14 @@ test("email channel: one Resend request to the owner, and either channel working
 test("memberships: a new member and a renewal are announced differently", async () => {
   const member = (await pool.query(
     `INSERT INTO members (stripe_customer_id, stripe_subscription_id, plan, email, name, shipping, access_token)
-     VALUES ('cus_a','sub_a','duo','m@example.com','Mia Member','{"name":"Mia Member","address":{"line1":"2 Oak St","city":"Chicago","state":"IL","postal_code":"60602"}}'::jsonb,'tok_alert_abcdefghijklmnopqrstuvwxyz') RETURNING id`)).rows[0];
-  await pool.query(`INSERT INTO member_cycles (member_id, invoice_id, period, paid_at, choose_by, amount_cents) VALUES ($1, 'in_1', '2027-01', now() - interval '1 hour', now() + interval '7 days', 11000)`, [member.id]);
+     VALUES ('cus_a','sub_a','gold','m@example.com','Mia Member','{"name":"Mia Member","address":{"line1":"2 Oak St","city":"Chicago","state":"IL","postal_code":"60602"}}'::jsonb,'tok_alert_abcdefghijklmnopqrstuvwxyz') RETURNING id`)).rows[0];
+  await pool.query(`INSERT INTO member_cycles (member_id, invoice_id, period, paid_at, choose_by, amount_cents) VALUES ($1, 'in_1', '2027-01', now() - interval '1 hour', now() + interval '7 days', 9900)`, [member.id]);
   const net = network();
   assert.equal(await sendPendingAlerts({ fetchImpl: net.fetchImpl, env: NTFY }), 1);
-  assert.equal(net.calls[0].body.title, "New member: Mia Member $110.00");
+  assert.equal(net.calls[0].body.title, "New member: Mia Member $99.00");
   assert.match(net.calls[0].body.message, /Ship to: Mia Member, 2 Oak St, Chicago IL 60602/);
-  await pool.query(`INSERT INTO member_cycles (member_id, invoice_id, period, paid_at, choose_by, amount_cents) VALUES ($1, 'in_2', '2027-02', now(), now() + interval '7 days', 11000)`, [member.id]);
+  await pool.query(`INSERT INTO member_cycles (member_id, invoice_id, period, paid_at, choose_by, amount_cents) VALUES ($1, 'in_2', '2027-02', now(), now() + interval '7 days', 9900)`, [member.id]);
   assert.equal(await sendPendingAlerts({ fetchImpl: net.fetchImpl, env: NTFY }), 1);
-  assert.equal(net.calls[1].body.title, "Membership payment: Mia Member $110.00");
+  assert.equal(net.calls[1].body.title, "Membership payment: Mia Member $99.00");
   assert.match(net.calls[1].body.message, /They choose by/);
 });

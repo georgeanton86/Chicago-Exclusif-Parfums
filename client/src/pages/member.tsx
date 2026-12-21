@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useRoute } from "wouter";
 import Header from "@/components/header";
 import Footer from "@/components/footer";
-import { choiceLabel, dollars, memberLineup, type Choice, type Pick } from "@shared/membership";
+import { choiceLabel, dollars, lineupFor, pickTitle, type Choice, type Pick } from "@shared/membership";
 
 type View = {
   name: string; email: string; status: string;
-  plan: { id: string; name: string; picks: Pick[]; monthlyCents: number };
+  plan: { id: string; name: string; picks: Pick[]; sprayMl: number; tinGrams: number; monthlyCents: number };
   cycle: null | { period: string; paidAt: string; chooseBy: string; choice: Choice | null; chosenAt: string | null; canChoose: boolean; housePick: boolean };
 };
 
@@ -70,8 +70,8 @@ export default function Member() {
       {cycle && !cycle.choice && cycle.housePick && <p className="mt-4 text-sm leading-7">The choosing window for this month has closed, so we are choosing for you. You will receive a house pick.</p>}
       {cycle?.canChoose && <>
         <p className="mt-4 text-sm leading-7 text-muted-foreground">Choose by <strong className="text-foreground">{when(cycle.chooseBy)}</strong>. If you don’t, we choose for you. Your choice is final once saved.</p>
-        {view.plan.picks.map(pick => <fieldset key={pick} className="mt-6"><legend className="eyebrow">{pick === "tin" ? "Your tin (30 g)" : "Your spray (30 mL)"}</legend>
-          <div className="mt-3 flex flex-wrap gap-2">{memberLineup[pick].map(option => <button key={option.slug} type="button" className="size-choice" aria-pressed={picks[pick] === option.slug} onClick={() => setPicks(prev => ({ ...prev, [pick]: option.slug }))}>{option.name}</button>)}</div></fieldset>)}
+        {view.plan.picks.map(pick => <fieldset key={pick} className="mt-6"><legend className="eyebrow">{pickTitle(pick, view.plan)}</legend>
+          <div className="mt-3 flex flex-wrap gap-2">{lineupFor(pick).map(option => <button key={option.slug} type="button" className="size-choice" aria-pressed={picks[pick] === option.slug} onClick={() => setPicks(prev => ({ ...prev, [pick]: option.slug }))}>{option.name}</button>)}</div></fieldset>)}
         <button type="button" className="house-button mt-8" disabled={!ready || busy} onClick={save}>{busy ? "Saving…" : "Save my choice"}</button>
       </>}
     </section>

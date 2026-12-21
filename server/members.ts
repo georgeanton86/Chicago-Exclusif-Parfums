@@ -70,7 +70,7 @@ export async function seatsTaken(): Promise<Record<MemberPlanId, number>> {
   await ensureMemberTables();
   const result = await pool.query(
     `SELECT plan, COUNT(*)::int AS taken FROM members WHERE status = ANY($1) GROUP BY plan`, [SEAT_STATUSES]);
-  const taken = { tin: 0, spray: 0, duo: 0 } as Record<MemberPlanId, number>;
+  const taken = Object.fromEntries(memberPlans.map(p => [p.id, 0])) as Record<MemberPlanId, number>;
   for (const row of result.rows) if (row.plan in taken) taken[row.plan as MemberPlanId] = row.taken;
   return taken;
 }
@@ -95,7 +95,7 @@ export async function createMembershipCheckout(
   const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [{
     quantity: 1,
     price_data: { currency: "usd", unit_amount: plan.priceCents, recurring,
-      product_data: { name: `G. Anton Parfums Chicago membership — ${plan.name}`, description: plan.summary } },
+      product_data: { name: `G. Anton Parfums Chicago founding membership — ${plan.name}`, description: plan.summary } },
   }];
   if (plan.shippingCents > 0) lineItems.push({
     quantity: 1,
@@ -240,7 +240,7 @@ export async function memberView(member: MemberRow) {
   const open = cycle && !cycle.choice && new Date(cycle.choose_by).getTime() > Date.now();
   return {
     name: member.name, email: member.email, status: member.status,
-    plan: { id: plan.id, name: plan.name, picks: plan.picks, monthlyCents: monthlyTotalCents(plan) },
+    plan: { id: plan.id, name: plan.name, picks: plan.picks, sprayMl: plan.sprayMl, tinGrams: plan.tinGrams, monthlyCents: monthlyTotalCents(plan) },
     cycle: cycle ? {
       period: cycle.period, paidAt: cycle.paid_at, chooseBy: cycle.choose_by, choice: cycle.choice,
       chosenAt: cycle.chosen_at, canChoose: Boolean(open && member.status !== "canceled"),

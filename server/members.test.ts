@@ -55,51 +55,55 @@ test("the SQL run at startup matches the migration file", () => {
   assert.equal(readFileSync("migrations/0003_members.sql", "utf8").trim(), membersDdl.trim());
 });
 
-test("plans: monthly totals, free shipping on the duo, and choices must match the plan", () => {
-  assert.deepEqual(memberPlans.map(p => monthlyTotalCents(p)), [5299, 8299, 11000]);
-  const tin = memberPlan("tin")!, duo = memberPlan("duo")!;
-  assert.equal(validateChoice(tin, { tin: "wild-swim" }).ok, true);
-  assert.equal(validateChoice(tin, { tin: "not-a-tin" }).ok, false);
-  assert.equal(validateChoice(tin, { spray: "draconis" }).ok, false);
-  assert.equal(validateChoice(tin, { tin: "wild-swim", spray: "draconis" }).ok, false);
-  assert.equal(validateChoice(duo, { tin: "wild-swim" }).ok, false);
-  assert.equal(validateChoice(duo, { tin: "wild-swim", spray: "scorpio" }).ok, true);
-  assert.equal(validateChoice(duo, null).ok, false);
+test("plans: founding prices, seats, sizes, and choices must match the plan", () => {
+  assert.deepEqual(memberPlans.map(p => monthlyTotalCents(p)), [5798, 8298, 9900, 14999, 19900]);
+  assert.deepEqual(memberPlans.map(p => p.seats), [10, 10, 10, 10, 5]);
+  assert.deepEqual(memberPlans.map(p => [p.sprayMl, p.tinGrams]), [[10, 10], [20, 20], [30, 40], [50, 70], [100, 100]]);
+  for (const p of memberPlans) assert.ok(p.regularCents / p.priceCents >= 1.42 && p.regularCents / p.priceCents <= 1.45, `${p.id} regular price is about 30% above the founding price`);
+  const gold = memberPlan("gold")!;
+  const full = { spray: "draconis", spray2: "draconis", tin: "wild-swim" };
+  assert.equal(validateChoice(gold, full).ok, true, "the same spray twice is allowed");
+  assert.equal(validateChoice(gold, { ...full, spray2: "scorpio" }).ok, true);
+  assert.equal(validateChoice(gold, { spray: "draconis", tin: "wild-swim" }).ok, false, "both sprays are needed");
+  assert.equal(validateChoice(gold, { ...full, tin: "not-a-tin" }).ok, false);
+  assert.equal(validateChoice(gold, { ...full, spray: "wild-swim" }).ok, false, "a tin is not a spray");
+  assert.equal(validateChoice(gold, { ...full, extra: "x" }).ok, false);
+  assert.equal(validateChoice(gold, null).ok, false);
 });
 
 test("checkout: needs consent, builds the right monthly Stripe session, and sends the customer to Stripe", async () => {
   const f = fake();
-  await assert.rejects(() => createMembershipCheckout(f.stripe, "tin", false, "https://x.test"), /renewal terms/);
-  await assert.rejects(() => createMembershipCheckout(f.stripe, "gold", true, "https://x.test"), /Unknown plan/);
+  await assert.rejects(() => createMembershipCheckout(f.stripe, "bronze", false, "https://x.test"), /renewal terms/);
+  await assert.rejects(() => createMembershipCheckout(f.stripe, "copper", true, "https://x.test"), /Unknown plan/);
   assert.equal(f.created.length, 0);
 
-  const url = await createMembershipCheckout(f.stripe, "spray", true, "https://x.test");
+  const url = await createMembershipCheckout(f.stripe, "silver", true, "https://x.test");
   assert.equal(url, "https://checkout.stripe.test/c/pay_1");
   const p = f.created[0];
   assert.equal(p.mode, "subscription");
-  assert.deepEqual(p.line_items.map((l: any) => [l.price_data.unit_amount, l.price_data.recurring.interval]), [[7500, "month"], [799, "month"]]);
+  assert.deepEqual(p.line_items.map((l: any) => [l.price_data.unit_amount, l.price_data.recurring.interval]), [[7499, "month"], [799, "month"]]);
   assert.deepEqual(p.shipping_address_collection.allowed_countries, ["US"]);
-  assert.equal(p.metadata.plan, "spray");
+  assert.equal(p.metadata.plan, "silver");
   assert.equal(p.subscription_data.metadata.kind, "membership");
-  assert.match(p.custom_text.submit.message, /\$82\.99 today and then every month until you cancel/);
+  assert.match(p.custom_text.submit.message, /\$82\.98 today and then every month until you cancel\. Your founding price stays the same/);
   assert.equal(p.success_url, "https://x.test/membership/success?session_id={CHECKOUT_SESSION_ID}");
 
-  await createMembershipCheckout(f.stripe, "duo", true, "https://x.test");
-  assert.equal(f.created[1].line_items.length, 1, "the duo ships free, so it has no shipping line");
-  assert.equal(f.created[1].line_items[0].price_data.unit_amount, 11000);
+  await createMembershipCheckout(f.stripe, "diamond", true, "https://x.test");
+  assert.equal(f.created[1].line_items.length, 1, "Diamond ships free, so it has no shipping line");
+  assert.equal(f.created[1].line_items[0].price_data.unit_amount, 19900);
 });
 
 test("payment, then the member: unpaid or foreign sessions are refused; paid ones create one member and one cycle, once", async () => {
   const f = fake();
-  const unpaid = paidSession("tin", { payment_status: "unpaid" });
+  const unpaid = paidSession("bronze", { payment_status: "unpaid" });
   f.sessions[unpaid.id] = unpaid;
   await assert.rejects(() => upsertMemberFromSession(f.stripe, unpaid.id), (e: any) => e instanceof MembershipError && e.status === 402);
-  const foreign = paidSession("tin", { metadata: { plan: "tin" } });
+  const foreign = paidSession("bronze", { metadata: { plan: "bronze" } });
   f.sessions[foreign.id] = foreign;
   await assert.rejects(() => upsertMemberFromSession(f.stripe, foreign.id), /not a membership/);
 
-  const s = paidSession("tin");
-  f.sessions[s.id] = s; f.invoices[s.invoice] = paidInvoice(s.invoice, s.subscription, 5299);
+  const s = paidSession("bronze");
+  f.sessions[s.id] = s; f.invoices[s.invoice] = paidInvoice(s.invoice, s.subscription, 5798);
   const a = await upsertMemberFromSession(f.stripe, s.id);
   const b = await upsertMemberFromSession(f.stripe, s.id); // success page + webhook both call this
   assert.equal(a.id, b.id);
@@ -107,7 +111,7 @@ test("payment, then the member: unpaid or foreign sessions are refused; paid one
   assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM members WHERE stripe_subscription_id = $1", [s.subscription])).rows[0].n, 1);
   assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM member_cycles WHERE member_id = $1", [a.id])).rows[0].n, 1);
   const cycle = (await currentCycle(a.id))!;
-  assert.equal(cycle.amount_cents, 5299);
+  assert.equal(cycle.amount_cents, 5798);
   assert.ok(new Date(cycle.choose_by).getTime() - new Date(cycle.paid_at).getTime() >= 6.9 * 86_400_000);
   assert.equal((await memberByToken(a.access_token))?.id, a.id);
   assert.equal(await memberByToken("short"), undefined);
@@ -115,26 +119,27 @@ test("payment, then the member: unpaid or foreign sessions are refused; paid one
 
 test("choosing: valid pick is saved once and final; wrong options and a closed window are refused", async () => {
   const f = fake();
-  const s = paidSession("duo");
-  f.sessions[s.id] = s; f.invoices[s.invoice] = paidInvoice(s.invoice, s.subscription, 11000);
+  const s = paidSession("gold");
+  f.sessions[s.id] = s; f.invoices[s.invoice] = paidInvoice(s.invoice, s.subscription, 9900);
   const member = await upsertMemberFromSession(f.stripe, s.id);
 
   let view = await memberView(member);
   assert.equal(view.cycle?.canChoose, true);
-  await assert.rejects(() => chooseForCurrentCycle(member, { tin: "wild-swim" }), /Choose a spray/);
-  await assert.rejects(() => chooseForCurrentCycle(member, { tin: "nope", spray: "scorpio" }), /Choose a tin/);
-  assert.deepEqual(await chooseForCurrentCycle(member, { tin: "moon-tea", spray: "hercules" }), { tin: "moon-tea", spray: "hercules" });
-  await assert.rejects(() => chooseForCurrentCycle(member, { tin: "wild-swim", spray: "scorpio" }), /already chose/);
+  await assert.rejects(() => chooseForCurrentCycle(member, { tin: "wild-swim" }), /Choose spray 1/);
+  await assert.rejects(() => chooseForCurrentCycle(member, { tin: "nope", spray: "scorpio", spray2: "hercules" }), /Choose a hard cologne/);
+  const picked = { tin: "moon-tea", spray: "hercules", spray2: "scorpio" };
+  assert.deepEqual(await chooseForCurrentCycle(member, picked), picked);
+  await assert.rejects(() => chooseForCurrentCycle(member, { tin: "wild-swim", spray: "scorpio", spray2: "scorpio" }), /already chose/);
   view = await memberView(member);
-  assert.deepEqual(view.cycle?.choice, { tin: "moon-tea", spray: "hercules" });
+  assert.deepEqual(view.cycle?.choice, picked);
   assert.equal(view.cycle?.canChoose, false);
 
   // a second member who lets the window pass: the house chooses
-  const s2 = paidSession("tin");
+  const s2 = paidSession("bronze");
   f.sessions[s2.id] = s2; f.invoices[s2.invoice] = paidInvoice(s2.invoice, s2.subscription);
   const late = await upsertMemberFromSession(f.stripe, s2.id);
   await pool.query("UPDATE member_cycles SET choose_by = now() - interval '1 hour' WHERE member_id = $1", [late.id]);
-  await assert.rejects(() => chooseForCurrentCycle(late, { tin: "wild-swim" }), /window .* closed/);
+  await assert.rejects(() => chooseForCurrentCycle(late, { tin: "wild-swim", spray: "scorpio", spray2: "scorpio" }), /window .* closed/);
   const lateView = await memberView(late);
   assert.equal(lateView.cycle?.housePick, true);
   assert.equal(lateView.cycle?.canChoose, false);
@@ -144,8 +149,8 @@ test("choosing: valid pick is saved once and final; wrong options and a closed w
 
 test("webhook events: invoice before checkout, duplicate invoices, renewals, cancellation", async () => {
   const f = fake();
-  const s = paidSession("spray");
-  f.sessions[s.id] = s; f.invoices[s.invoice] = paidInvoice(s.invoice, s.subscription, 8299);
+  const s = paidSession("silver");
+  f.sessions[s.id] = s; f.invoices[s.invoice] = paidInvoice(s.invoice, s.subscription, 8298);
 
   // the invoice arrives first: the member is found through the checkout that created the subscription
   await handleMembershipEvent(f.stripe, { type: "invoice.paid", data: { object: { id: s.invoice } } });
@@ -157,7 +162,7 @@ test("webhook events: invoice before checkout, duplicate invoices, renewals, can
   assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM member_cycles WHERE member_id = $1", [member.id])).rows[0].n, 1);
 
   // next month's payment is a new cycle
-  f.invoices["in_next"] = paidInvoice("in_next", s.subscription, 8299);
+  f.invoices["in_next"] = paidInvoice("in_next", s.subscription, 8298);
   await handleMembershipEvent(f.stripe, { type: "invoice.paid", data: { object: { id: "in_next" } } });
   assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM member_cycles WHERE member_id = $1", [member.id])).rows[0].n, 2);
 
@@ -177,7 +182,7 @@ test("webhook events: invoice before checkout, duplicate invoices, renewals, can
   assert.ok(canceled.canceled_at);
   const fresh = (await memberByToken(member.access_token))!; // routes re-read the member on every request
   assert.equal(fresh.status, "canceled");
-  await assert.rejects(() => chooseForCurrentCycle(fresh, { spray: "scorpio" }), /canceled/);
+  await assert.rejects(() => chooseForCurrentCycle(fresh, { spray: "scorpio", spray2: "scorpio", tin: "wild-swim" }), /canceled/);
   // events for subscriptions that are not memberships are ignored
   await handleMembershipEvent(f.stripe, { type: "customer.subscription.deleted", data: { object: { id: "sub_other", status: "canceled", metadata: {} } } });
 });
@@ -185,19 +190,20 @@ test("webhook events: invoice before checkout, duplicate invoices, renewals, can
 test("seats: the plan fills up, a full plan refuses checkout, and canceling frees the seat", async () => {
   await pool.query("DELETE FROM member_cycles; DELETE FROM members;");
   const f = fake();
-  const seats = memberPlan("tin")!.seats;
+  const seats = memberPlan("bronze")!.seats;
   for (let i = 0; i < seats; i++)
     await pool.query(
       `INSERT INTO members (stripe_customer_id, stripe_subscription_id, plan, email, name, shipping, access_token)
-       VALUES ($1, $2, 'tin', $3, 'M', '{}'::jsonb, $4)`, [`cus_seat${i}`, `sub_seat${i}`, `seat${i}@example.com`, `tok_seat_${i}_${"x".repeat(20)}`]);
+       VALUES ($1, $2, 'bronze', $3, 'M', '{}'::jsonb, $4)`, [`cus_seat${i}`, `sub_seat${i}`, `seat${i}@example.com`, `tok_seat_${i}_${"x".repeat(20)}`]);
   const availability = await planAvailability();
-  assert.equal(availability.find(a => a.id === "tin")?.seatsLeft, 0);
-  assert.equal(availability.find(a => a.id === "spray")?.seatsLeft, seats);
-  await assert.rejects(() => createMembershipCheckout(f.stripe, "tin", true, "https://x.test"), (e: any) => e instanceof MembershipError && e.status === 409);
+  assert.equal(availability.find(a => a.id === "bronze")?.seatsLeft, 0);
+  assert.equal(availability.find(a => a.id === "silver")?.seatsLeft, memberPlan("silver")!.seats);
+  assert.equal(availability.find(a => a.id === "diamond")?.seatsLeft, 5);
+  await assert.rejects(() => createMembershipCheckout(f.stripe, "bronze", true, "https://x.test"), (e: any) => e instanceof MembershipError && e.status === 409);
   assert.equal(f.created.length, 0, "no Stripe session is created for a full plan");
-  await createMembershipCheckout(f.stripe, "spray", true, "https://x.test");
+  await createMembershipCheckout(f.stripe, "silver", true, "https://x.test");
   await handleMembershipEvent(f.stripe, { type: "customer.subscription.deleted", data: { object: { id: "sub_seat0", metadata: { kind: "membership" } } } });
-  assert.equal((await planAvailability()).find(a => a.id === "tin")?.seatsLeft, 1);
+  assert.equal((await planAvailability()).find(a => a.id === "bronze")?.seatsLeft, 1);
 });
 
 test("monthly invoice payments are not shop orders: the shop webhook ignores them instead of failing", async () => {
@@ -211,9 +217,9 @@ test("checkout stays closed until the owner opens memberships", async () => {
   const f = fake();
   process.env.MEMBERSHIP_OPEN = "false";
   try {
-    await assert.rejects(() => createMembershipCheckout(f.stripe, "tin", true, "https://x.test"), (e: any) => e instanceof MembershipError && e.status === 503 && /opening soon/i.test(e.message));
+    await assert.rejects(() => createMembershipCheckout(f.stripe, "bronze", true, "https://x.test"), (e: any) => e instanceof MembershipError && e.status === 503 && /opening soon/i.test(e.message));
     assert.equal(f.created.length, 0, "no Stripe session while closed");
     delete process.env.MEMBERSHIP_OPEN;
-    await assert.rejects(() => createMembershipCheckout(f.stripe, "tin", true, "https://x.test"), /opening soon/i);
+    await assert.rejects(() => createMembershipCheckout(f.stripe, "bronze", true, "https://x.test"), /opening soon/i);
   } finally { process.env.MEMBERSHIP_OPEN = "true"; }
 });

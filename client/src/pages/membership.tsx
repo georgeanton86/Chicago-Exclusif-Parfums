@@ -12,7 +12,7 @@ async function post(path: string, body: unknown) {
   return data;
 }
 
-function PlanCard({ plan, left, seats, open }: { plan: MemberPlan; left: number | null; seats: number; open: boolean }) {
+function PlanCard({ plan, left, open }: { plan: MemberPlan; left: number | null; open: boolean }) {
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,14 +28,21 @@ function PlanCard({ plan, left, seats, open }: { plan: MemberPlan; left: number 
       setBusy(false);
     }
   };
-  return <article className="flex flex-col border border-border bg-background p-7 md:p-9">
-    <p className="eyebrow text-primary">{plan.picks.length === 2 ? "Best value" : "Membership"}</p>
-    <h2 className="mt-4 font-serif text-4xl">{plan.name}</h2>
+  return <article id={plan.id} className="flex flex-col border border-border bg-background p-7 md:p-9">
+    <div className="flex items-baseline justify-between gap-3">
+      <p className="eyebrow text-primary">Founding member</p>
+      <p className={`eyebrow !text-[10px] ${full ? "text-[#edaaa0]" : left !== null && left <= 3 ? "text-primary" : ""}`}>{left === null ? " " : full ? "Full" : `${left} of ${plan.seats} seats left`}</p>
+    </div>
+    <h2 className="mt-4 font-serif text-5xl">{plan.name}</h2>
     <p className="mt-5 font-serif text-6xl text-primary">{dollars(plan.priceCents)}<span className="ml-2 text-lg text-muted-foreground">/ month</span></p>
-    <p className="mt-2 text-xs text-muted-foreground">{plan.shippingCents === 0 ? "Free shipping" : `+ ${dollars(plan.shippingCents)} shipping each month`}</p>
-    <p className="mt-6 text-sm leading-7 text-muted-foreground">{plan.summary}</p>
-    <ul className="mt-5 space-y-2 text-sm"><li>You choose your scent each month</li><li>If you don’t choose, we choose for you</li><li>Cancel any time</li></ul>
-    <p className="eyebrow mt-6 !text-[10px]">{left === null ? " " : full ? "Full" : `${left} of ${seats} seats left`}</p>
+    <p className="mt-2 text-xs text-muted-foreground">Regular price {dollars(plan.regularCents)} after founding seats close. {plan.shippingCents === 0 ? "Free shipping." : `+ ${dollars(plan.shippingCents)} shipping each month.`}</p>
+    <ul className="mt-6 space-y-2 text-sm">
+      <li><strong>2 × {plan.sprayMl} mL</strong> sprays</li>
+      <li><strong>{plan.tinGrams} g</strong> hard cologne</li>
+      <li className="text-muted-foreground">You choose your scents each month</li>
+      <li className="text-muted-foreground">If you don’t choose, we choose for you</li>
+      <li className="text-muted-foreground">Your founding price is locked while you stay</li>
+    </ul>
     <label className="mt-6 flex items-start gap-3 text-xs leading-6"><input type="checkbox" className="mt-1 h-4 w-4" checked={agreed} onChange={e => setAgreed(e.target.checked)} disabled={full || closed} />
       <span>{renewalTerms(plan)}</span></label>
     {error && <p role="alert" className="mt-4 text-sm text-[#edaaa0]">{error}</p>}
@@ -51,18 +58,21 @@ export default function Membership() {
   useEffect(() => {
     fetch("/api/membership/plans", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(d => { setAvailability(d?.plans ?? null); setOpen(Boolean(d?.open)); }).catch(() => setAvailability(null));
   }, []);
+  const totalLeft = availability ? availability.reduce((sum, row) => sum + row.seatsLeft, 0) : null;
+  const totalSeats = memberPlans.reduce((sum, plan) => sum + plan.seats, 0);
   return <div className="min-h-[100dvh]"><Header /><main>
-    <section className="border-b border-border bg-warm-gray"><div className="house-wrap pb-14 pt-40 md:pb-20 md:pt-48 text-center">
-      <p className="eyebrow text-primary">G. Anton Parfums Chicago / Membership</p>
-      <h1 className="mx-auto mt-8 max-w-4xl font-serif text-6xl leading-[.95] sm:text-8xl">Never miss <i className="text-primary">a drop.</i></h1>
-      <p className="mx-auto mt-8 max-w-xl text-sm leading-8 text-muted-foreground">A fragrance every month, chosen by you. Seats are limited and each plan closes when its seats are gone.</p>
+    <section className="border-b border-border bg-warm-gray"><div className="house-wrap pb-14 pt-40 text-center md:pb-20 md:pt-48">
+      <p className="eyebrow text-primary">G. Anton Parfums Chicago / Founding membership</p>
+      <h1 className="mx-auto mt-8 max-w-4xl font-serif text-6xl leading-[.95] sm:text-8xl">Founding <i className="text-primary">members.</i></h1>
+      <p className="mx-auto mt-8 max-w-xl text-sm leading-8 text-muted-foreground">Two sprays and a hard cologne every month, chosen by you. Founding prices are locked for as long as you stay, and only {totalSeats} founding seats exist.</p>
+      {totalLeft !== null && <p className="eyebrow mt-8 text-primary">{totalLeft} of {totalSeats} founding seats left</p>}
     </div></section>
-    <section className="house-wrap grid gap-5 py-14 md:grid-cols-3 md:py-20">
+    <section className="house-wrap grid gap-5 py-14 md:grid-cols-2 md:py-20 xl:grid-cols-3">
       {memberPlans.map(plan => {
         const row = availability?.find(a => a.id === plan.id);
-        return <PlanCard key={plan.id} plan={plan} left={row ? row.seatsLeft : null} seats={plan.seats} open={open} />;
+        return <PlanCard key={plan.id} plan={plan} left={row ? row.seatsLeft : null} open={open} />;
       })}
     </section>
-    <section className="house-wrap pb-20 text-center"><p className="mx-auto max-w-2xl text-xs leading-7 text-muted-foreground">Payment is handled securely by Stripe. Membership renews monthly until you cancel. Your first scent is chosen after your first payment, from a private page we show you right after checkout.</p></section>
+    <section className="house-wrap pb-20 text-center"><p className="mx-auto max-w-2xl text-xs leading-7 text-muted-foreground">Payment is handled securely by Stripe. Membership renews monthly until you cancel. Your first scents are chosen after your first payment, from a private page we show you right after checkout.</p></section>
   </main><Footer /></div>;
 }

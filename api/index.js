@@ -1109,16 +1109,31 @@ import { randomBytes } from "crypto";
 import { Pool as Pool2 } from "pg";
 
 // shared/membership.ts
+var allPicks = ["spray", "spray2", "tin"];
+var makePlan = (id, name, priceCents, regularCents, shippingCents, seats, sprayMl, tinGrams) => ({
+  id,
+  name,
+  priceCents,
+  regularCents,
+  shippingCents,
+  seats,
+  sprayMl,
+  tinGrams,
+  picks: allPicks,
+  summary: `Two ${sprayMl} mL sprays and ${tinGrams} g of hard cologne every month.`
+});
 var memberPlans = [
-  { id: "tin", name: "The Tin", priceCents: 4500, shippingCents: 799, seats: 50, picks: ["tin"], summary: "One 30 g hard cologne tin every month." },
-  { id: "spray", name: "The Spray", priceCents: 7500, shippingCents: 799, seats: 50, picks: ["spray"], summary: "One 30 mL spray every month." },
-  { id: "duo", name: "The Spray + Tin", priceCents: 11e3, shippingCents: 0, seats: 50, picks: ["spray", "tin"], summary: "One 30 mL spray and one 30 g tin every month. Free shipping." }
+  makePlan("bronze", "Bronze", 4999, 7199, 799, 10, 10, 10),
+  makePlan("silver", "Silver", 7499, 10799, 799, 10, 20, 20),
+  makePlan("gold", "Gold", 9900, 14199, 0, 10, 30, 40),
+  makePlan("platinum", "Platinum", 14999, 21499, 0, 10, 50, 70),
+  makePlan("diamond", "Diamond", 19900, 28499, 0, 5, 100, 100)
 ];
 function memberPlan(id) {
-  return memberPlans.find((plan) => plan.id === id);
+  return memberPlans.find((p) => p.id === id);
 }
-function monthlyTotalCents(plan) {
-  return plan.priceCents + plan.shippingCents;
+function monthlyTotalCents(p) {
+  return p.priceCents + p.shippingCents;
 }
 var dollars = (cents) => `$${(cents / 100).toFixed(2)}`;
 var choiceWindowDays = 7;
@@ -1130,27 +1145,29 @@ var memberLineup = {
     { slug: "hercules", name: "HERCULES" }
   ]
 };
-function validateChoice(plan, choice) {
-  if (!choice || typeof choice !== "object") return { ok: false, message: "Choose your scent." };
+var lineupFor = (pick) => pick === "tin" ? memberLineup.tin : memberLineup.spray;
+var pickName = { spray: "Spray 1", spray2: "Spray 2", tin: "Hard cologne" };
+function validateChoice(p, choice) {
+  if (!choice || typeof choice !== "object") return { ok: false, message: "Choose your scents." };
   const given = choice;
   const clean = {};
-  for (const pick of plan.picks) {
+  for (const pick of p.picks) {
     const slug = given[pick];
-    if (typeof slug !== "string" || !memberLineup[pick].some((option) => option.slug === slug))
-      return { ok: false, message: pick === "tin" ? "Choose a tin." : "Choose a spray." };
+    if (typeof slug !== "string" || !lineupFor(pick).some((option) => option.slug === slug))
+      return { ok: false, message: `Choose ${pick === "tin" ? "a hard cologne" : pickName[pick].toLowerCase()}.` };
     clean[pick] = slug;
   }
   for (const key of Object.keys(given))
-    if (!plan.picks.includes(key)) return { ok: false, message: "That item is not part of your plan." };
+    if (!p.picks.includes(key)) return { ok: false, message: "That item is not part of your plan." };
   return { ok: true, choice: clean };
 }
 function choiceLabel(choice) {
   if (!choice) return "";
-  return ["spray", "tin"].filter((pick) => choice[pick]).map((pick) => `${pick === "spray" ? "Spray" : "Tin"}: ${memberLineup[pick].find((o) => o.slug === choice[pick])?.name ?? choice[pick]}`).join(" \xB7 ");
+  return ["spray", "spray2", "tin"].filter((pick) => choice[pick]).map((pick) => `${pickName[pick]}: ${lineupFor(pick).find((o) => o.slug === choice[pick])?.name ?? choice[pick]}`).join(" \xB7 ");
 }
-function renewalTerms(plan) {
-  const total = dollars(monthlyTotalCents(plan));
-  return `You will be charged ${total} today and then every month until you cancel. Cancel any time from your member page and no further charge is made. Sales are final except where required by law.`;
+function renewalTerms(p) {
+  const total = dollars(monthlyTotalCents(p));
+  return `You will be charged ${total} today and then every month until you cancel. Your founding price stays the same for as long as your membership stays active. Cancel any time from your member page and no further charge is made. Sales are final except where required by law.`;
 }
 
 // server/members.ts
@@ -1204,7 +1221,7 @@ async function seatsTaken() {
     `SELECT plan, COUNT(*)::int AS taken FROM members WHERE status = ANY($1) GROUP BY plan`,
     [SEAT_STATUSES]
   );
-  const taken = { tin: 0, spray: 0, duo: 0 };
+  const taken = Object.fromEntries(memberPlans.map((p) => [p.id, 0]));
   for (const row of result.rows) if (row.plan in taken) taken[row.plan] = row.taken;
   return taken;
 }
@@ -1226,7 +1243,7 @@ async function createMembershipCheckout(stripe, planId, acknowledged, baseUrl2) 
       currency: "usd",
       unit_amount: plan.priceCents,
       recurring,
-      product_data: { name: `G. Anton Parfums Chicago membership \u2014 ${plan.name}`, description: plan.summary }
+      product_data: { name: `G. Anton Parfums Chicago founding membership \u2014 ${plan.name}`, description: plan.summary }
     }
   }];
   if (plan.shippingCents > 0) lineItems.push({
@@ -1360,7 +1377,7 @@ async function memberView(member) {
     name: member.name,
     email: member.email,
     status: member.status,
-    plan: { id: plan.id, name: plan.name, picks: plan.picks, monthlyCents: monthlyTotalCents(plan) },
+    plan: { id: plan.id, name: plan.name, picks: plan.picks, sprayMl: plan.sprayMl, tinGrams: plan.tinGrams, monthlyCents: monthlyTotalCents(plan) },
     cycle: cycle ? {
       period: cycle.period,
       paidAt: cycle.paid_at,

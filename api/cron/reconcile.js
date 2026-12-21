@@ -883,13 +883,28 @@ async function recordPaidOrderLocked(client, intent) {
 import { Pool as Pool2 } from "pg";
 
 // shared/membership.ts
+var allPicks = ["spray", "spray2", "tin"];
+var makePlan = (id, name, priceCents, regularCents, shippingCents, seats, sprayMl, tinGrams) => ({
+  id,
+  name,
+  priceCents,
+  regularCents,
+  shippingCents,
+  seats,
+  sprayMl,
+  tinGrams,
+  picks: allPicks,
+  summary: `Two ${sprayMl} mL sprays and ${tinGrams} g of hard cologne every month.`
+});
 var memberPlans = [
-  { id: "tin", name: "The Tin", priceCents: 4500, shippingCents: 799, seats: 50, picks: ["tin"], summary: "One 30 g hard cologne tin every month." },
-  { id: "spray", name: "The Spray", priceCents: 7500, shippingCents: 799, seats: 50, picks: ["spray"], summary: "One 30 mL spray every month." },
-  { id: "duo", name: "The Spray + Tin", priceCents: 11e3, shippingCents: 0, seats: 50, picks: ["spray", "tin"], summary: "One 30 mL spray and one 30 g tin every month. Free shipping." }
+  makePlan("bronze", "Bronze", 4999, 7199, 799, 10, 10, 10),
+  makePlan("silver", "Silver", 7499, 10799, 799, 10, 20, 20),
+  makePlan("gold", "Gold", 9900, 14199, 0, 10, 30, 40),
+  makePlan("platinum", "Platinum", 14999, 21499, 0, 10, 50, 70),
+  makePlan("diamond", "Diamond", 19900, 28499, 0, 5, 100, 100)
 ];
 function memberPlan(id) {
-  return memberPlans.find((plan) => plan.id === id);
+  return memberPlans.find((p) => p.id === id);
 }
 var dollars = (cents) => `$${(cents / 100).toFixed(2)}`;
 var memberLineup = {
@@ -900,9 +915,11 @@ var memberLineup = {
     { slug: "hercules", name: "HERCULES" }
   ]
 };
+var lineupFor = (pick) => pick === "tin" ? memberLineup.tin : memberLineup.spray;
+var pickName = { spray: "Spray 1", spray2: "Spray 2", tin: "Hard cologne" };
 function choiceLabel(choice) {
   if (!choice) return "";
-  return ["spray", "tin"].filter((pick) => choice[pick]).map((pick) => `${pick === "spray" ? "Spray" : "Tin"}: ${memberLineup[pick].find((o) => o.slug === choice[pick])?.name ?? choice[pick]}`).join(" \xB7 ");
+  return ["spray", "spray2", "tin"].filter((pick) => choice[pick]).map((pick) => `${pickName[pick]}: ${lineupFor(pick).find((o) => o.slug === choice[pick])?.name ?? choice[pick]}`).join(" \xB7 ");
 }
 
 // server/alerts.ts
