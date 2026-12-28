@@ -30,10 +30,10 @@ export default function DropPopup() {
   return <Dialog open={open} onOpenChange={close}>
     <DialogContent className="max-w-md border-border bg-background text-center">
       <DialogHeader className="items-center text-center sm:text-center">
-        <p className="eyebrow text-primary">The Quantum Series sold out in 72 hours</p>
+        <p className="eyebrow text-primary">The Constellation pre-sale is sold out</p>
         <DialogTitle className="mt-3 font-serif text-4xl font-normal leading-tight">The Constellation Series drops {nextDropLabel}.</DialogTitle>
         <DialogDescription className="mt-3 text-sm leading-7 text-muted-foreground">
-          Rarely does a series last long enough to buy. Be ready, and use this code for an exclusive 25% off when it drops.
+          Scorpio will never be reproduced. Be ready, and use this code for an exclusive 25% off when it drops.
         </DialogDescription>
       </DialogHeader>
       <Countdown target={nextDropAt} doneLabel="The next series is dropping now." compact />
