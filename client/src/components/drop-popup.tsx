@@ -1,6 +1,4 @@
 import { useEffect, useState } from "react";
-import Countdown from "@/components/countdown";
-import { nextDropAt, nextDropLabel } from "@shared/rvltn";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 // Shown once per visit (browser session), so returning visitors see the code again.
@@ -30,13 +28,12 @@ export default function DropPopup() {
   return <Dialog open={open} onOpenChange={close}>
     <DialogContent className="max-w-md border-border bg-background text-center">
       <DialogHeader className="items-center text-center sm:text-center">
-        <p className="eyebrow text-primary">The Constellation pre-sale is sold out</p>
-        <DialogTitle className="mt-3 font-serif text-4xl font-normal leading-tight">The Constellation Series drops {nextDropLabel}.</DialogTitle>
+        <p className="eyebrow text-primary">Every series has sold out</p>
+        <DialogTitle className="mt-3 font-serif text-4xl font-normal leading-tight">The Constellation Series has sold out.</DialogTitle>
         <DialogDescription className="mt-3 text-sm leading-7 text-muted-foreground">
-          Scorpio will never be reproduced. Be ready, and use this code for an exclusive 25% off when it drops.
+          Scorpio will never be reproduced. The next series is coming. Use this code for an exclusive 25% off when it drops.
         </DialogDescription>
       </DialogHeader>
-      <Countdown target={nextDropAt} doneLabel="The next series is dropping now." compact />
       <div className="my-2 border border-primary px-6 py-5">
         <p className="eyebrow !text-[9px]">Your exclusive code</p>
         <p className="mt-2 font-serif text-5xl tracking-[.12em] text-primary" aria-label="Discount code 25 ORION">{nextSeriesCode}</p>

@@ -2,7 +2,6 @@ import { Link } from "wouter";
 import { useState } from "react";
 import { Menu, X, ShoppingBag } from "lucide-react";
 import { useShoppingCart } from "@/hooks/use-shopping-cart";
-import { nextDropLabel } from "@shared/rvltn";
 import Bag from "@/components/shopping-bag";
 import Logo from "@/components/logo";
 
@@ -14,7 +13,7 @@ export default function Header({ cartCount, onCartClick, bar = true }: HeaderPro
   const count = cartCount ?? cart.count;
   const showBag = onCartClick ?? (() => setBagOpen(true));
   return <><header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/95 backdrop-blur-md">
-    {bar && <div className="border-b border-border bg-[#0b0b0a]"><p className="house-wrap flex h-8 items-center justify-center text-center eyebrow !text-[8px] text-primary sm:!text-[10px]"><span className="sm:hidden">Constellation pre-sale sold out · Code 25ORION</span><span className="hidden sm:inline">The Constellation Series pre-sale is sold out <span className="mx-2 opacity-50">·</span> Drops {nextDropLabel} <span className="mx-2 opacity-50">·</span> Code 25ORION for 25% off</span></p></div>}
+    {bar && <div className="border-b border-border bg-[#0b0b0a]"><p className="house-wrap flex h-8 items-center justify-center text-center eyebrow !text-[8px] text-primary sm:!text-[10px]"><span className="sm:hidden">Constellation Series sold out · Code 25ORION</span><span className="hidden sm:inline">The Constellation Series has sold out <span className="mx-2 opacity-50">·</span> Next series coming soon <span className="mx-2 opacity-50">·</span> Code 25ORION for 25% off</span></p></div>}
     <div className="house-wrap grid h-20 grid-cols-[1fr_auto_1fr] items-center gap-3 sm:h-24">
       <nav aria-label="Main navigation" className="hidden items-center gap-7 md:flex">
         <Link href="/shop" className="eyebrow hover:text-primary">The collection</Link>
