@@ -19,6 +19,7 @@ import { cartMatchesInventory, inventoryLimit, reconcileCart } from "@shared/car
 import { fetchCheckoutInventory } from "@/lib/checkout-inventory";
 import { isHardColognePreorder, isPreorderVariant, preorderTerms, preorderTermsVersion } from "@shared/rvltn";
 import { cartPricing, parsePromoCodes } from "@shared/promotions";
+import { unlockWithCode } from "@/lib/access";
 
 interface CartItem {
   variant: ProductVariant;
@@ -218,16 +219,14 @@ export default function StripeCheckout() {
     catch { return cartPricing(subtotalCents, setCount * chicagoSetDiscountCents, null); }
   })();
   const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
-  const applyPromo = () => {
+  const applyPromo = async () => {
     const raw = promoInput.trim();
     if (!raw) { setPromoCode(null); setPromoMessage(""); return; }
-    try {
-      const codes = parsePromoCodes(raw);
-      setPromoCode(codes.join(" "));
-      setPromoMessage(`Code ${codes.join(" ")} applied.`);
-    } catch (err) {
-      setPromoMessage(err instanceof Error ? err.message : "Promo code is invalid or no longer available.");
-    }
+    const accept = () => { const codes = parsePromoCodes(raw); setPromoCode(codes.join(" ")); setPromoMessage(`Code ${codes.join(" ")} applied.`); };
+    try { accept(); return; } catch (err) { if (raw.split(/[\s,+]+/).length > 1) { setPromoMessage(err instanceof Error ? err.message : "Promo code is invalid or no longer available."); return; } }
+    // Not a public code: a private access code is checked by the server.
+    try { await unlockWithCode(raw); accept(); }
+    catch (err) { setPromoMessage(err instanceof Error ? err.message : "Promo code is invalid or no longer available."); }
   };
 
   useEffect(() => {

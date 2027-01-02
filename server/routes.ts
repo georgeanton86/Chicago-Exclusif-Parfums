@@ -7,6 +7,7 @@ import { getStripeClient, getStripePublishableKey } from "./stripeClient";
 import { CheckoutConflict, getOrCreateChicagoIntent, getPaidQuantities, getUnavailableQuantities, priceCart,
   recordPaidOrder, reserveChicagoCheckout } from "./payments";
 import { registerAdminRoutes } from "./admin";
+import { registerAccessRoutes } from "./access";
 import { sendPendingAlertsQuickly } from "./alerts";
 import { registerMembershipRoutes } from "./membershipRoutes";
 import { isChicagoVariant } from "@shared/chicago";
@@ -40,6 +41,7 @@ const checkoutSchema = z.object({
 
 export async function registerRoutes(app: Express): Promise<Server> {
   registerAdminRoutes(app);
+  registerAccessRoutes(app);
   registerMembershipRoutes(app);
   
   // Get all products (base fragrances)

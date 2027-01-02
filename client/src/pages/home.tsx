@@ -1,13 +1,13 @@
 import Header from "@/components/header";
 import Footer from "@/components/footer";
-import DropPopup from "@/components/drop-popup";
+import EntryGate from "@/components/entry-gate";
 import { hardColognes, hardCologneSet } from "@shared/rvltn";
 import RvltnCollection from "@/components/rvltn-collection";
 import { Link } from "wouter";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 
 export default function Home() {
-  return <div className="min-h-[100dvh]"><Header /><DropPopup /><main>
+  return <div className="min-h-[100dvh]"><Header /><EntryGate /><main>
     <section className="house-wrap grid gap-10 pb-12 pt-32 md:grid-cols-[1.05fr_1fr] md:items-center md:gap-16 md:pb-20 md:pt-40">
       <div className="reveal-up"><p className="eyebrow text-primary">Independent fragrance. A state of mind.</p><h1 className="mt-8 font-serif text-[clamp(64px,7.6vw,112px)] leading-[.92] tracking-[-.035em]">Fragrance as art.<br />When it’s done,<br /><i className="text-primary">it’s done.</i></h1><p className="mt-8 max-w-sm text-sm leading-7 text-muted-foreground">G. Anton Parfums Chicago. Every fragrance is a limited work of art, released once. When a series sells out, it’s gone. Only the rare few that earn an outpouring of love ever return as a 2.0.</p><a href="#collections" className="house-link mt-7">Explore the collection <ArrowDown size={16} /></a></div>
       <div className="relative reveal-up"><img src="/assets/constellation/series.jpg" alt="The Constellation Series by G. Anton Parfums Chicago" className="w-full object-contain" /><div className="flex items-center justify-between gap-3 bg-charcoal p-5 text-foreground"><span className="eyebrow !text-[9px]">The Constellation Series</span><span className="eyebrow !text-[9px]">Sold out</span></div></div>

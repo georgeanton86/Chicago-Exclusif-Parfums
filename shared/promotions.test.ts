@@ -41,3 +41,20 @@ test("25ORION takes 25% off, is case insensitive, and cannot stack with another 
   assert.equal(cartPricing(4000, 0, "25ORION").totalCents, 3000 + 899);
   assert.throws(() => parsePromoCodes("25ORION 10OFFNOW"), /only one percentage/);
 });
+
+test("private access codes: rejected until registered, then 50% off; cannot stack; bounds enforced", async () => {
+  const { registerHiddenCode, clearHiddenCodes } = await import("./promotions");
+  clearHiddenCodes();
+  assert.throws(() => parsePromoCodes("HYBRIDZ"), /invalid/);
+  registerHiddenCode("hybridz", 50);
+  assert.deepEqual(parsePromoCodes(" hybridz "), ["HYBRIDZ"]);
+  assert.equal(cartPricing(6000, 0, "HYBRIDZ").discountCents, 3000);
+  assert.equal(cartPricing(6000, 0, "HYBRIDZ").totalCents, 3000, "free shipping is decided by the price before the discount");
+  assert.equal(cartPricing(3000, 0, "HYBRIDZ").totalCents, 1500 + 899);
+  assert.throws(() => parsePromoCodes("HYBRIDZ 25ORION"), /only one percentage/);
+  registerHiddenCode("TOOBIG", 95); registerHiddenCode("ZERO", 0);
+  assert.throws(() => parsePromoCodes("TOOBIG"), /invalid/);
+  assert.throws(() => parsePromoCodes("ZERO"), /invalid/);
+  clearHiddenCodes();
+  assert.throws(() => parsePromoCodes("HYBRIDZ"), /invalid/);
+});

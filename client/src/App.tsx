@@ -9,6 +9,8 @@ import StripeCheckout from "@/pages/stripe-checkout";
 import Policy from "@/pages/policy";
 import FAQ from "@/pages/faq";
 import Admin from "@/pages/admin";
+import Private from "@/pages/private";
+import "@/lib/access";
 import Membership from "@/pages/membership";
 import MembershipSuccess from "@/pages/membership-success";
 import Member from "@/pages/member";
@@ -23,6 +25,7 @@ function Router() {
       <Route path="/policy" component={Policy} />
       <Route path="/faq" component={FAQ} />
       <Route path="/admin" component={Admin} />
+      <Route path="/private" component={Private} />
       <Route path="/membership" component={Membership} />
       <Route path="/membership/success" component={MembershipSuccess} />
       <Route path="/member/:token" component={Member} />

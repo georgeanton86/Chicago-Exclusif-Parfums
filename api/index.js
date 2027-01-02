@@ -843,9 +843,17 @@ function shippingCentsForSubtotal(subtotalCents) {
 // shared/promotions.ts
 var trialPromotionsEnabled = false;
 var minimumCardChargeCents = 50;
+var hiddenCodes = /* @__PURE__ */ new Map();
+function registerHiddenCode(code, percent) {
+  const key = code.trim().toUpperCase();
+  if (key && Number.isFinite(percent) && percent > 0 && percent <= 90) hiddenCodes.set(key, Math.round(percent));
+}
+function clearHiddenCodes() {
+  hiddenCodes.clear();
+}
 function parsePromoCodes(value) {
   const codes = Array.from(new Set((value ?? "").toUpperCase().trim().split(/[\s,+]+/).filter(Boolean)));
-  const allowed = trialPromotionsEnabled ? ["WELCOME10", "10OFFNOW", "25ORION", "FREESHIP", "99OFF"] : ["WELCOME10", "10OFFNOW", "25ORION"];
+  const allowed = [...trialPromotionsEnabled ? ["WELCOME10", "10OFFNOW", "25ORION", "FREESHIP", "99OFF"] : ["WELCOME10", "10OFFNOW", "25ORION"], ...Array.from(hiddenCodes.keys())];
   if (codes.some((code) => !allowed.includes(code))) throw new Error("Promo code is invalid or no longer available.");
   if (codes.filter((code) => code !== "FREESHIP").length > 1) {
     throw new Error("Use only one percentage discount code. Free shipping can be combined with it.");
@@ -854,7 +862,8 @@ function parsePromoCodes(value) {
 }
 function cartPricing(subtotalCents, setDiscountCents, promoCode) {
   const codes = parsePromoCodes(promoCode);
-  const discountPercent = codes.includes("99OFF") ? 99 : codes.includes("25ORION") ? 25 : codes.includes("WELCOME10") || codes.includes("10OFFNOW") ? 10 : 0;
+  const hiddenPercent = Math.max(0, ...codes.map((code) => hiddenCodes.get(code) ?? 0));
+  const discountPercent = hiddenPercent || (codes.includes("99OFF") ? 99 : codes.includes("25ORION") ? 25 : codes.includes("WELCOME10") || codes.includes("10OFFNOW") ? 10 : 0);
   const merchandiseCents = Math.max(0, subtotalCents - setDiscountCents);
   const discountCents = Math.round(merchandiseCents * discountPercent / 100);
   const shippingCents = codes.includes("FREESHIP") ? 0 : shippingCentsForSubtotal(subtotalCents);
@@ -1717,6 +1726,60 @@ function registerAdminRoutes(app2) {
   });
 }
 
+// server/access.ts
+function parseAccessCodes(raw) {
+  const codes = /* @__PURE__ */ new Map();
+  for (const part of (raw ?? "").split(",")) {
+    const [name, percent] = part.split(":").map((piece) => piece.trim());
+    const value = Number(percent);
+    if (/^[A-Za-z0-9]{3,30}$/.test(name ?? "") && Number.isInteger(value) && value >= 1 && value <= 90) codes.set(name.toUpperCase(), value);
+  }
+  return codes;
+}
+var loaded = /* @__PURE__ */ new Map();
+function loadAccessCodes(env = process.env) {
+  clearHiddenCodes();
+  loaded = parseAccessCodes(env.ACCESS_CODES);
+  Array.from(loaded).forEach(([code, percent]) => registerHiddenCode(code, percent));
+  return loaded;
+}
+loadAccessCodes();
+function checkAccessCode(input) {
+  if (typeof input !== "string") return null;
+  const code = input.trim().toUpperCase();
+  const percent = loaded.get(code);
+  return percent ? { code, percent } : null;
+}
+var failures2 = /* @__PURE__ */ new Map();
+function accessThrottled(ip, now = Date.now()) {
+  const entry = failures2.get(ip);
+  if (!entry) return false;
+  if (now - entry.first > 15 * 6e4) {
+    failures2.delete(ip);
+    return false;
+  }
+  return entry.count >= 8;
+}
+function noteAccessFailure(ip, now = Date.now()) {
+  const entry = failures2.get(ip);
+  if (!entry || now - entry.first > 15 * 6e4) failures2.set(ip, { count: 1, first: now });
+  else entry.count += 1;
+}
+function registerAccessRoutes(app2) {
+  app2.post("/api/access/verify", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const ip = req.ip || "unknown";
+    if (accessThrottled(ip)) return res.status(429).json({ message: "Too many tries. Please wait a few minutes." });
+    const match = checkAccessCode(req.body?.code);
+    if (!match) {
+      noteAccessFailure(ip);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return res.status(401).json({ message: "That code isn\u2019t valid." });
+    }
+    res.json({ ok: true, code: match.code, percent: match.percent });
+  });
+}
+
 // server/membershipRoutes.ts
 import { z } from "zod";
 function baseUrl(req) {
@@ -1819,6 +1882,7 @@ var checkoutSchema = z2.object({
 });
 async function registerRoutes(app2) {
   registerAdminRoutes(app2);
+  registerAccessRoutes(app2);
   registerMembershipRoutes(app2);
   app2.get("/api/products", async (req, res) => {
     try {
